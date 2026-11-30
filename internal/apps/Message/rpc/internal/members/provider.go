@@ -29,7 +29,7 @@ type Provider struct {
 func NewProvider(routes *routing.Table, groupRpc grouprpc.GroupRpc) *Provider {
 	return &Provider{
 		routes:   routes,
-		// groupRpc: groupRpc,
+		groupRpc: groupRpc,
 	}
 }
 
@@ -54,6 +54,9 @@ func (p *Provider) GetMemberIDs(ctx context.Context, groupID uint64) ([]uint64, 
 
 // loadFromGroupRpc 回源 Group RPC 并全量回填路由表
 func (p *Provider) loadFromGroupRpc(ctx context.Context, groupID uint64) ([]uint64, error) {
+	if p.groupRpc == nil {
+		return nil, fmt.Errorf("group rpc client is nil for group %d", groupID)
+	}
 	rpcCtx, cancel := context.WithTimeout(ctx, rpcTimeout)
 	defer cancel()
 
