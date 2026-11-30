@@ -48,6 +48,8 @@ func (l *UploadCallbackLogic) UploadCallback(req *types.CallbackData) error {
 		if err != nil {
 			return err
 		}
+	case types.FileType_FileTypeGroupAvatar:
+		// 群头像由前端调用 PUT /group/update 落库并校验群主/管理员权限，回调不做用户头像更新
 	case types.FileType_FileTypeChatImage:
 	case types.FileType_FileTypeChatFile:
 	}

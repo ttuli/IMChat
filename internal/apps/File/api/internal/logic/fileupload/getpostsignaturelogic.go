@@ -45,7 +45,7 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 	var IsExits bool
 	
 	switch req.FileType {
-	case int32(types.FileType_FileTypeAvatar):
+	case int32(types.FileType_FileTypeAvatar), int32(types.FileType_FileTypeGroupAvatar):
 		region = l.svcCtx.Config.Oss.Avatar.Region
 		bucketName = l.svcCtx.Config.Oss.Avatar.BucketName
 		dir = l.svcCtx.Config.Oss.Avatar.Dir

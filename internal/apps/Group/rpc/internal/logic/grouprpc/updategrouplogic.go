@@ -26,7 +26,7 @@ func NewUpdateGroupLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Updat
 }
 
 func (l *UpdateGroupLogic) UpdateGroup(in *group.UpdateGroupReq) (*group.EmptyResp, error) {
-	if err := service.NewGroupService(l.svcCtx).UpdateGroup(l.ctx, in.GroupId, in.OperatorId, in.Name, in.Avatar, in.JoinType); err != nil {
+	if err := service.NewGroupService(l.svcCtx).UpdateGroup(l.ctx, in.GroupId, in.OperatorId, in.Name, in.Avatar, in.Notice, in.JoinType); err != nil {
 		return nil, err
 	}
 	return &group.EmptyResp{}, nil

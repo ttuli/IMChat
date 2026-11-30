@@ -117,6 +117,7 @@ func (t *TokenManager) HasRefreshToken(ctx context.Context, userID uint64, devic
 // CheckWSSession 在 WS 建连时校验 JWT 中的 deviceID 和 ver claim 是否与 Redis session 一致。
 //
 // 校验逻辑：
+//   - ver 缺失或为 0 → 返回 401（失效 token），客户端刷新 token 后重建 WS。
 //   - session 不存在（TTL 过期）→ 返回 401，客户端刷新 token 后重建 WS。
 //   - ver 不一致：说明 session 已被新登录覆盖 → 返回被踢出错误，WS 层应关闭旧连接。
 //   - deviceID 不一致：token 作弊或设备异常 → 不允许建连。
@@ -147,9 +148,11 @@ func (t *TokenManager) CheckWSSession(ctx context.Context, tokenString string) e
 		tokenVer = uint64(v)
 	}
 
-	// ver=0 表示老路径生成，跳过校验
+	// ver 缺失或为 0 视为失效 token：OnLogin 签发的 version 从 1 起递增，不会为 0。
+	// 原先为兼容「jwt 验证重建」前签发的老 token 而放行，那批 token 早已过期，
+	// 继续放行只会让这类 token 绕过 session 版本控制（无法通过登出/踢下线吊销）。
 	if tokenVer == 0 {
-		return nil
+		return xerr.New(transport.ErrorCode_ERR_UNAUTHORIZED, "token 已过期，请重新登录")
 	}
 
 	// 2. 读取 Redis session（不存在 → 401）

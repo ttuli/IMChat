@@ -80,9 +80,10 @@ message GetAccessUrlResp {
 }
 
 enum FileType {
-  FileTypeAvatar    = 0;
-	FileTypeChatImage = 1;
-	FileTypeChatFile  = 2;
+  FileTypeAvatar      = 0;
+  FileTypeChatImage   = 1;
+  FileTypeChatFile    = 2;
+  FileTypeGroupAvatar = 3;
 }
 
 enum GetMethod {

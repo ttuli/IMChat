@@ -231,6 +231,7 @@ func NewGroupOperationMsg(opType message.GroupOperationType, groupId uint64, tar
 			Name:        groupInfo.Name,
 			Avatar:      groupInfo.Avatar,
 			Notice:      groupInfo.Notice,
+			JoinType:    group.JoinType(groupInfo.JoinType),
 			MemberCount: int32(groupInfo.MemberCount),
 			CreateTime:  groupInfo.CreateTime.UnixMilli(),
 			UpdateTime:  groupInfo.UpdateTime.UnixMilli(),
