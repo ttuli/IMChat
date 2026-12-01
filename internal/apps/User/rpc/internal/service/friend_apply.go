@@ -40,7 +40,9 @@ func (s *UserService) NewFriendApply(ctx context.Context, fromUserID, toUserID u
 		if err != nil {
 			return nil, nil, xerr.Wrap(err, transport.ErrorCode_ERR_DATABASE, "直接添加好友失败")
 		}
-		
+
+		s.clearBlockedPairCache(ctx, fromUserID, toUserID)
+
 		friendRecord, _ := s.svcCtx.FriendDAO.FindFriendRelation(ctx, fromUserID, toUserID)
 
 		msg, _ := util.NewFriendUpdateMsg(transport.MessageType_FRIEND_ADD, friendRecord, toUserID)
@@ -118,6 +120,10 @@ func (s *UserService) HandleFriendApply(ctx context.Context, applyID, operatorID
 
 	if err != nil {
 		return nil, err
+	}
+
+	if status == model.ApplyStatusAccepted {
+		s.clearBlockedPairCache(ctx, apply.FromUserID, apply.ToUserID)
 	}
 
 	// 5. 返回更新后的记录

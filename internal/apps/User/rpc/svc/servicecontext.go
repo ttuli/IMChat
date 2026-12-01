@@ -18,6 +18,8 @@ type ServiceContext struct {
 	FriendApplyDAO *dao.FriendApplyDAO
 	IdGenerator    idgenclient.Idgen
 	Nats           *nats_util.Client
+	// Routes 集群路由与黑名单缓存表（Redis）
+	Routes *routing.Table
 	// Notifier 好友类通知的精准投递器：按集群路由表查询目标所在网关节点后定向单播
 	Notifier *nats_util.UserNotifier
 }
@@ -48,6 +50,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		FriendApplyDAO: dao.NewFriendApplyDAO(c.DAO.FriendApplyDAO),
 		IdGenerator:    idGenerator,
 		Nats:           nc,
+		Routes:         routes,
 		Notifier:       nats_util.NewUserNotifier(nc, routes),
 	}
 }

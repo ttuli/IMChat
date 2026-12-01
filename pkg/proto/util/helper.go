@@ -73,6 +73,11 @@ func IsChatMessage(t transport.MessageType) bool {
 	return t >= transport.MessageType_CHAT_TEXT && t <= transport.MessageType_MSG_OP_RECALL
 }
 
+// IsPrivateChatMessage 判断是否为单聊消息（100-199，不含群聊与通知）
+func IsPrivateChatMessage(t transport.MessageType) bool {
+	return t >= transport.MessageType_CHAT_TEXT && t <= transport.MessageType_CHAT_CUSTOM
+}
+
 func IsNotifyMessage(t transport.MessageType) bool {
 	return t >= transport.MessageType_FRIEND_REQUEST && t <= transport.MessageType_GROUP_REQUEST
 }

@@ -5,15 +5,20 @@ import (
 	"log"
 	"os"
 
+	userclient "IM2/internal/apps/User/rpc/client/user"
+	"IM2/internal/apps/websocket/gateway/blocks"
 	"IM2/internal/apps/websocket/gateway/config"
 	"IM2/internal/apps/websocket/gateway/connection"
 	"IM2/internal/apps/websocket/gateway/router"
+	"IM2/internal/interceptor"
 	"IM2/pkg/callstate"
+	"IM2/pkg/logger"
 	nats_util "IM2/pkg/nats"
 	"IM2/pkg/routing"
 	tokenmanager "IM2/pkg/tokenManager"
 
 	"github.com/google/uuid"
+	"github.com/zeromicro/go-zero/zrpc"
 )
 
 // ServiceContext 服务上下文
@@ -31,6 +36,8 @@ type ServiceContext struct {
 	// 供不绑定具体连接的后台流程使用（如通话超时收敛）
 	Notifier     *nats_util.UserNotifier
 	TokenManager *tokenmanager.TokenManager
+	// Blocks 双向拉黑校验器（Redis 黑名单集合 + 可选 UserRpc 回源）
+	Blocks *blocks.Checker
 }
 
 // NewServiceContext 创建服务上下文
@@ -67,6 +74,15 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	// 创建连接管理器
 	connMgr := connection.NewDefaultManager(nodeID)
 
+	// UserRpc 可选注入：配置后可在黑名单 Redis 缓存 miss 时回源 MySQL
+	var userRpcClient userclient.User
+	if len(c.UserRpc.Endpoints) > 0 || c.UserRpc.Etcd.Key != "" || c.UserRpc.Target != "" {
+		userRpcClient = userclient.NewUser(zrpc.MustNewClient(c.UserRpc,
+			zrpc.WithUnaryClientInterceptor(interceptor.ClientPureErrorInterceptor)))
+	} else {
+		logger.Infof("[Gateway] UserRpc not configured; blocklist relies on Redis cache only")
+	}
+
 	svc := &ServiceContext{
 		Config:            c,
 		ConnectionManager: connMgr,
@@ -76,6 +92,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		Nats:              natsClient,
 		Notifier:          nats_util.NewUserNotifier(natsClient, routes),
 		TokenManager:      tokenmanager.NewTokenManager(c.TokenConfig),
+		Blocks:            blocks.NewChecker(routes, userRpcClient),
 	}
 
 	return svc

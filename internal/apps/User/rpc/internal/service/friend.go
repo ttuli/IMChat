@@ -5,6 +5,7 @@ import (
 	"database/sql"
 
 	model "IM2/internal/model"
+	"IM2/pkg/logger"
 	"IM2/pkg/proto/transport"
 	"IM2/pkg/proto/util"
 	"IM2/pkg/xerr"
@@ -43,6 +44,8 @@ func (s *UserService) UpdateFriend(ctx context.Context, userID, friendID uint64,
 		return nil, xerr.Wrap(err, transport.ErrorCode_ERR_DATABASE, "更新好友信息失败")
 	}
 
+	s.syncBlockedCache(ctx, userID, friendID, blocked)
+
 	friend, err := s.svcCtx.FriendDAO.FindFriendRelation(ctx, userID, friendID)
 	if err != nil {
 		return nil, xerr.Wrap(err, transport.ErrorCode_ERR_DATABASE, "查询更新后的好友信息失败")
@@ -70,10 +73,55 @@ func (s *UserService) DeleteFriend(ctx context.Context, userID, friendID uint64)
 		return xerr.Wrap(err, transport.ErrorCode_ERR_DATABASE, "删除好友关系失败")
 	}
 
+	s.clearBlockedPairCache(ctx, userID, friendID)
+
 	// 3. 通知被删除的一方（操作方由 RPC 返回值感知）
 	if msg, err := util.NewFriendUpdateMsg(transport.MessageType_FRIEND_DELETED, friendRecord, friendID); err == nil {
 		s.svcCtx.Notifier.Publish(ctx, msg)
 	}
 
 	return nil
+}
+
+// syncBlockedCache 在拉黑状态变更时同步直写 Redis 集合；若集合尚不存在（未命中），
+// 拉黑场景回源 DB 全量回填，避免建出只有一条记录的残缺黑名单。
+func (s *UserService) syncBlockedCache(ctx context.Context, userID, friendID uint64, blocked bool) {
+	if s.svcCtx.Routes == nil {
+		return
+	}
+	if blocked {
+		applied, err := s.svcCtx.Routes.AddBlockedUser(ctx, userID, friendID)
+		if err == nil && applied {
+			return
+		}
+		if err != nil {
+			logger.Errorf("[UserService] add blocked cache (%d -> %d) failed: %v", userID, friendID, err)
+		}
+		ids, qErr := s.svcCtx.FriendDAO.FindBlockedFriendIDs(ctx, userID)
+		if qErr != nil {
+			logger.Errorf("[UserService] query blocked friends for user %d failed: %v", userID, qErr)
+			return
+		}
+		if rErr := s.svcCtx.Routes.ReplaceBlockedUsers(ctx, userID, ids, 0); rErr != nil {
+			logger.Errorf("[UserService] replace blocked cache for user %d failed: %v", userID, rErr)
+		}
+		return
+	}
+
+	if err := s.svcCtx.Routes.RemoveBlockedUser(ctx, userID, friendID); err != nil {
+		logger.Errorf("[UserService] remove blocked cache (%d -> %d) failed: %v", userID, friendID, err)
+	}
+}
+
+// clearBlockedPairCache 双向清理两人之间的黑名单缓存（删好友 / 重加好友兜底）
+func (s *UserService) clearBlockedPairCache(ctx context.Context, userA, userB uint64) {
+	if s.svcCtx.Routes == nil {
+		return
+	}
+	if err := s.svcCtx.Routes.RemoveBlockedUser(ctx, userA, userB); err != nil {
+		logger.Errorf("[UserService] remove blocked cache (%d -> %d) failed: %v", userA, userB, err)
+	}
+	if err := s.svcCtx.Routes.RemoveBlockedUser(ctx, userB, userA); err != nil {
+		logger.Errorf("[UserService] remove blocked cache (%d -> %d) failed: %v", userB, userA, err)
+	}
 }

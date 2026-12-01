@@ -145,4 +145,6 @@ enum ErrorCode {
   ERR_WS_CLOSED = 3003;    // WebSocket 连接已关闭
   ERR_WS_NOT_FOUND = 3004; // WebSocket 用户连接不存在
   ERR_WS_CONN_ADD = 3005;  // WebSocket 连接添加失败
+  ERR_BLOCKED_BY_PEER = 3010; // 被对方拉黑
+  ERR_BLOCKED_BY_SELF = 3011; // 已将对方加入黑名单
 }

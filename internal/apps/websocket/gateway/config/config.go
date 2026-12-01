@@ -5,6 +5,7 @@ import (
 
 	"github.com/zeromicro/go-zero/core/stores/redis"
 	"github.com/zeromicro/go-zero/rest"
+	"github.com/zeromicro/go-zero/zrpc"
 )
 
 type Config struct {
@@ -23,6 +24,9 @@ type Config struct {
 
 	// token 配置
 	TokenConfig tokenmanager.TokenConfig
+
+	// UserRpc 可选：用于黑名单 Redis 缓存 miss 时回源 MySQL（未配置时仅依赖 Redis）
+	UserRpc zrpc.RpcClientConf `json:",optional"`
 }
 
 

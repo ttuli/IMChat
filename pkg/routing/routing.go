@@ -28,6 +28,8 @@ const (
 	nodeKeyPrefix = "ws:node:"
 	// groupMemberKeyPrefix 群成员集合键前缀
 	groupMemberKeyPrefix = "group:members:"
+	// userBlockKeyPrefix 用户黑名单集合键前缀
+	userBlockKeyPrefix = "user:blocks:"
 )
 
 const (
@@ -39,6 +41,10 @@ const (
 	DefaultGroupTTL = 10 * time.Minute
 	// groupTTLJitter TTL 抖动上限，避免同一批群集合同时过期造成回源尖峰
 	groupTTLJitter = 2 * time.Minute
+	// DefaultBlockTTL 黑名单缓存基础 TTL：写路径同步直写，TTL 兜底一致性
+	DefaultBlockTTL = 30 * time.Minute
+	// blockTTLJitter TTL 抖动上限，避免同时过期回源
+	blockTTLJitter = 5 * time.Minute
 )
 
 // ErrNodeAlreadyRegistered 节点 ID 已被其他存活实例占用
@@ -89,4 +95,9 @@ func nodeKey(nodeID string) string {
 // groupMemberKey 群成员集合键
 func groupMemberKey(groupID uint64) string {
 	return fmt.Sprintf("%s%d", groupMemberKeyPrefix, groupID)
+}
+
+// userBlockKey 用户黑名单集合键
+func userBlockKey(userID uint64) string {
+	return fmt.Sprintf("%s%d", userBlockKeyPrefix, userID)
 }

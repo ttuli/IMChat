@@ -28,9 +28,16 @@ func NewWSMessage(msgType transport.MessageType, payload proto.Message) (*transp
 
 // NewErrorWSMessage 创建错误消息
 func NewErrorWSMessage(code int32, message string) *transport.WSMessage {
+	return NewSessionErrorWSMessage(transport.ErrorCode(code), message, "", nil)
+}
+
+// NewSessionErrorWSMessage 创建携带会话标识与扩展详情的错误消息
+func NewSessionErrorWSMessage(code transport.ErrorCode, message, sessionKey string, details map[string]string) *transport.WSMessage {
 	errMsg := &transport.ErrorMessage{
-		ErrorCode: code,
+		ErrorCode: int32(code),
 		ErrorMsg:  message,
+		SessionId: sessionKey,
+		Details:   details,
 	}
 	data, _ := proto.Marshal(errMsg)
 	return &transport.WSMessage{

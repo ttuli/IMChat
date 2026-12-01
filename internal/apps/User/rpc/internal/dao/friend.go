@@ -102,6 +102,16 @@ func (d *FriendDAO) FindFriendRelation(ctx context.Context, userID, friendID uin
 	return &friend, nil
 }
 
+// FindBlockedFriendIDs 查询用户已拉黑的全部好友 ID
+func (d *FriendDAO) FindBlockedFriendIDs(ctx context.Context, userID uint64) ([]uint64, error) {
+	var ids []uint64
+	err := d.db.WithContext(ctx).
+		Model(&model.UserFriend{}).
+		Where("user_id = ? AND blocked = ?", userID, true).
+		Pluck("friend_id", &ids).Error
+	return ids, err
+}
+
 // UpdateFriend 更新好友信息（备注、拉黑、星标）
 func (d *FriendDAO) UpdateFriend(ctx context.Context, userID, friendID uint64, updates map[string]any) error {
 	return d.db.WithContext(ctx).

@@ -179,6 +179,8 @@ enum AckStatus {
   ACK_STATUS_SUCCESS = 0;          // 成功
   ACK_STATUS_FAILED = 1;           // 失败
   ACK_STATUS_DUPLICATE = 2;        // 重复消息
+  ACK_STATUS_BLOCKED_BY_PEER = 3;  // 被对方拉黑，消息被拒收
+  ACK_STATUS_BLOCKED_BY_SELF = 4;  // 已将对方加入黑名单，需解除拉黑后发送
 }
 
 // 消息已读

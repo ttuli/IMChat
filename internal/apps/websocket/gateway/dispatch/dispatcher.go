@@ -30,7 +30,7 @@ func NewDispatcher(svcCtx *server.ServiceContext, conn *connection.Connection) *
 func (h *Dispatcher) Handle(ctx context.Context, msg *transport.WSMessage) error {
 	switch {
 	case util.IsChatMessage(msg.Type):
-		return h.processMessage(msg)
+		return h.processMessage(ctx, msg)
 	// 通话信令走独立路径：不落库、不分配 seq，与聊天消息互不影响
 	case util.IsCallSignal(msg.Type):
 		return h.processCallSignal(ctx, msg)

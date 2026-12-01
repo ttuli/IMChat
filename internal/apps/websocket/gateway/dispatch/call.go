@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"IM2/internal/apps/websocket/gateway/blocks"
 	"IM2/internal/apps/websocket/gateway/internal/protocol"
 	"IM2/pkg/callstate"
 	"IM2/pkg/logger"
@@ -109,6 +110,32 @@ func (h *Dispatcher) onCallInvite(ctx context.Context, msg *transport.WSMessage)
 		return errors.New("invalid call invite")
 	}
 
+	// 语音通话拉黑拦截（在 CallState.Create 前挡掉：不推被叫、不建状态、不落 CHAT_CALL）
+	if h.svcCtx.Blocks != nil {
+		blockStatus, blockErr := h.svcCtx.Blocks.CheckPair(ctx, callerID, in.CalleeId)
+		if blockErr != nil {
+			logger.Errorf("[CallSignal] check block status failed (%d -> %d): %v", callerID, in.CalleeId, blockErr)
+		} else if blockStatus == blocks.BlockBySelf {
+			h.conn.Send(protocol.NewSessionErrorWSMessage(
+				transport.ErrorCode_ERR_BLOCKED_BY_SELF,
+				"你已将对方加入黑名单，解除拉黑后才能发起通话",
+				in.SessionKey,
+				map[string]string{"session_key": in.SessionKey, "scene": "call"},
+			))
+			h.sendCallError("", call.CallEndReason_CALL_END_REASON_REJECTED)
+			return nil
+		} else if blockStatus == blocks.BlockByPeer {
+			h.conn.Send(protocol.NewSessionErrorWSMessage(
+				transport.ErrorCode_ERR_BLOCKED_BY_PEER,
+				"消息已发出，但被对方拒收",
+				in.SessionKey,
+				map[string]string{"session_key": in.SessionKey, "scene": "call"},
+			))
+			h.sendCallError("", call.CallEndReason_CALL_END_REASON_REJECTED)
+			return nil
+		}
+	}
+
 	now := time.Now().UnixMilli()
 	c := &callstate.Call{
 		CallID:     uuid.NewString(), // call_id 由服务端分配，客户端上报的忽略
@@ -160,6 +187,28 @@ func (h *Dispatcher) onCallAccept(ctx context.Context, msg *transport.WSMessage)
 	var in call.CallAccept
 	if err := protocol.DecodePayload(msg, &in); err != nil {
 		return err
+	}
+
+	// 防振铃期间发生拉黑导致误接通
+	if h.svcCtx.Blocks != nil {
+		if cur, gErr := h.svcCtx.CallState.Get(ctx, in.CallId); gErr == nil && cur != nil && cur.CalleeID == h.conn.UserID {
+			blockStatus, blockErr := h.svcCtx.Blocks.CheckPair(ctx, cur.CalleeID, cur.CallerID)
+			if blockErr != nil {
+				logger.Errorf("[CallSignal] check block status on accept failed (%d -> %d): %v", cur.CalleeID, cur.CallerID, blockErr)
+			} else if blockStatus != blocks.BlockNone {
+				ended, tErr := h.svcCtx.CallState.Terminate(ctx, in.CallId, call.CallEndReason_CALL_END_REASON_REJECTED)
+				h.calls.drop(in.CallId)
+				if tErr == nil && ended != nil {
+					_ = h.deliverAndLog(ctx, ended.CallerID, transport.MessageType_CALL_END, &call.CallEnd{
+						CallId: ended.CallID,
+						Reason: call.CallEndReason_CALL_END_REASON_REJECTED,
+						EndAt:  ended.EndedAt,
+					})
+				}
+				h.sendCallError(in.CallId, call.CallEndReason_CALL_END_REASON_REJECTED)
+				return nil
+			}
+		}
 	}
 
 	c, err := h.svcCtx.CallState.Accept(ctx, in.CallId, h.conn.UserID)
@@ -303,6 +352,24 @@ func (h *Dispatcher) onCallPending(ctx context.Context, _ *transport.WSMessage) 
 	if remain < minDeliverRemainMs {
 		h.sendToSelf(transport.MessageType_CALL_PENDING, &call.CallPending{HasPending: false})
 		return nil
+	}
+
+	// 复核 3：拉黑拦截（防止离线期间刚拉黑仍弹出补投来电）
+	if h.svcCtx.Blocks != nil {
+		blockStatus, blockErr := h.svcCtx.Blocks.CheckPair(ctx, c.CalleeID, c.CallerID)
+		if blockErr != nil {
+			logger.Errorf("[CallSignal] check block status on pending failed (%d -> %d): %v", c.CalleeID, c.CallerID, blockErr)
+		} else if blockStatus != blocks.BlockNone {
+			if ended, tErr := h.svcCtx.CallState.Terminate(ctx, c.CallID, call.CallEndReason_CALL_END_REASON_REJECTED); tErr == nil && ended != nil {
+				_ = h.deliverAndLog(ctx, ended.CallerID, transport.MessageType_CALL_END, &call.CallEnd{
+					CallId: ended.CallID,
+					Reason: call.CallEndReason_CALL_END_REASON_REJECTED,
+					EndAt:  ended.EndedAt,
+				})
+			}
+			h.sendToSelf(transport.MessageType_CALL_PENDING, &call.CallPending{HasPending: false})
+			return nil
+		}
 	}
 
 	h.calls.put(c.CallID, c.CallerID)
