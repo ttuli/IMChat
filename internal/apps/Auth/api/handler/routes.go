@@ -27,18 +27,6 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 				Path:    "/register",
 				Handler: direct.RegisterHandler(serverCtx),
 			},
-			{
-				// 下载入口由浏览器打开，带不上 X-App-Version，不能挂版本门槛：挂上会把要下载新版的人也挡成 426
-				Method:  http.MethodGet,
-				Path:    "/download",
-				Handler: direct.DownloadHandler(serverCtx),
-			},
-			{
-				// 自动更新的请求由 electron-updater 发出，同样不带 X-App-Version：挂上门槛，版本过低的客户端连更新包都下不到
-				Method:  http.MethodGet,
-				Path:    "/update/:file",
-				Handler: direct.UpdateHandler(serverCtx),
-			},
 		},
 		rest.WithPrefix("/auth"),
 	)

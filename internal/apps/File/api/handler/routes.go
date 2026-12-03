@@ -8,6 +8,7 @@ import (
 
 	callback "IM2/internal/apps/File/api/handler/callback"
 	fileupload "IM2/internal/apps/File/api/handler/fileupload"
+	release "IM2/internal/apps/File/api/handler/release"
 	"IM2/internal/apps/File/api/svc"
 	"IM2/internal/middleware"
 
@@ -46,5 +47,23 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 			}...,
 		),
 		rest.WithPrefix("/fileupload"),
+	)
+
+	// 客户端下载与自动更新入口：浏览器 / electron-updater 直接访问，不带 JWT 和 X-App-Version；
+	// 由 APISIX file-api-route 的 release 规则直接转发（不挂 CORS）。
+	server.AddRoutes(
+		[]rest.Route{
+			{
+				Method:  http.MethodGet,
+				Path:    "/download",
+				Handler: release.DownloadHandler(serverCtx),
+			},
+			{
+				Method:  http.MethodGet,
+				Path:    "/update/:file",
+				Handler: release.UpdateHandler(serverCtx),
+			},
+		},
+		rest.WithPrefix("/release"),
 	)
 }

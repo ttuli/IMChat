@@ -6,18 +6,24 @@ on:
     types:
       - completed
     branches: [ master ]
+  workflow_dispatch:
+    inputs:
+      services:
+        description: '指定构建的服务（空格分隔，如 auth-api file-api；留空则全量构建）'
+        required: false
+        default: ''
 
 jobs:
   build-and-push:
     name: Build and Push Docker Images
     runs-on: ubuntu-latest
-    if: ${{ !github.event.repository.fork && github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ !github.event.repository.fork && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
-          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-tags: true
 
       - name: Fetch tags
@@ -40,7 +46,11 @@ jobs:
       - name: Build and Push Changed Services
         env:
           REGISTRY: ${{ secrets.REGISTRY }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SERVICES: ${{ inputs.services || '' }}
+          GH_TOKEN: ${{ github.token }}
           BUILD_CACHE: gha
         run: |
           set -e
@@ -59,10 +69,35 @@ jobs:
           fi
           echo "使用 TAG: $TAG"
 
-          # ---- 获取变动文件 ----
-          # fetch-depth: 2 保证 HEAD~1 一定存在
+          chmod +x ./scripts/docker.sh
+
+          # ---- 0. 手动触发模式 ----
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ -n "$INPUT_SERVICES" ]; then
+              read -ra MANUAL_SERVICES <<< "$INPUT_SERVICES"
+              echo "手动指定构建服务: ${MANUAL_SERVICES[*]}"
+              TAG=$TAG REGISTRY=$REGISTRY ./scripts/docker.sh build-push "${MANUAL_SERVICES[@]}"
+            else
+              echo "手动触发全量构建..."
+              TAG=$TAG REGISTRY=$REGISTRY ./scripts/docker.sh build-push
+            fi
+            exit 0
+          fi
+
+          # ---- 1. 确定本次比较的基准提交（支持多 commit push） ----
+          BASE_SHA=""
+          PREV_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci-build.yml/runs?branch=${HEAD_BRANCH}&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // ""' 2>/dev/null || true)
+          if [ -n "$PREV_SHA" ] && [ "$PREV_SHA" != "$HEAD_SHA" ] && git cat-file -e "${PREV_SHA}^{commit}" 2>/dev/null; then
+            BASE_SHA="$PREV_SHA"
+          else
+            BASE_SHA="HEAD~1"
+          fi
+          echo "比较范围: ${BASE_SHA}..${HEAD_SHA}"
+
+          # ---- 2. 获取变动文件 ----
           # diff 失败时直接触发全量构建并退出，不传递歧义字符串给后续逻辑
-          if ! CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD); then
+          if ! CHANGED_FILES=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA"); then
             echo "git diff 执行失败，触发全量构建兜底..."
             TAG=$TAG REGISTRY=$REGISTRY ./scripts/docker.sh build-push
             exit 0
@@ -72,46 +107,27 @@ jobs:
           echo "$CHANGED_FILES"
           echo "========================"
 
-          chmod +x ./scripts/docker.sh
-
-          # ---- 1. 全局公共代码改动 -> 全量构建 ----
-          # 触发条件：pkg/、middleware、interceptor、internal/model、go.mod、构建定义
-          if echo "$CHANGED_FILES" | grep -qE "^(pkg/|internal/middleware/|internal/interceptor/|internal/model/|go\.mod|Dockerfile|docker-bake\.hcl|\.dockerignore)"; then
-              echo "检测到公共依赖或配置被修改，触发全量构建..."
-              TAG=$TAG REGISTRY=$REGISTRY ./scripts/docker.sh build-push
-              exit 0
+          # ---- 3. 基于 Go 依赖图与服务配置精确计算受影响服务 ----
+          if ! AFFECTED=$(printf "%s\n" "$CHANGED_FILES" | python3 ./scripts/ci-affected-services.py); then
+            echo "警告：依赖图分析失败，触发全量构建兜底..."
+            TAG=$TAG REGISTRY=$REGISTRY ./scripts/docker.sh build-push
+            exit 0
           fi
 
-          # ---- 2. 萃取需要单独构建的服务名 ----
-          SERVICES=()
-          while IFS= read -r file; do
-              [ -z "$file" ] && continue
-              if [[ $file =~ ^(cmd|internal/apps)/websocket/ ]]; then
-                  SERVICES+=("websocket")
-              elif [[ $file =~ ^cmd/([a-zA-Z0-9_]+)/(api|rpc|python)/ ]]; then
-                  DOMAIN=$(echo "${BASH_REMATCH[1]}" | tr '[:upper:]' '[:lower:]')
-                  TYPE="${BASH_REMATCH[2]}"
-                  SERVICES+=("${DOMAIN}-${TYPE}")
-              elif [[ $file =~ ^internal/apps/([a-zA-Z0-9_]+)/(api|rpc)/ ]]; then
-                  DOMAIN=$(echo "${BASH_REMATCH[1]}" | tr '[:upper:]' '[:lower:]')
-                  TYPE="${BASH_REMATCH[2]}"
-                  SERVICES+=("${DOMAIN}-${TYPE}")
-              fi
-          done <<< "$CHANGED_FILES"
-
-          # ---- 3. 数组去重 ----
-          if [ ${#SERVICES[@]} -gt 0 ]; then
-              mapfile -t UNIQUE_SERVICES < <(printf "%s\n" "${SERVICES[@]}" | sort -u)
-          else
-              UNIQUE_SERVICES=()
+          if [ "$AFFECTED" = "__ALL__" ]; then
+            echo "检测到全局构建定义或模块依赖改动，触发全量构建..."
+            TAG=$TAG REGISTRY=$REGISTRY ./scripts/docker.sh build-push
+            exit 0
           fi
+
+          mapfile -t UNIQUE_SERVICES < <(printf "%s\n" "$AFFECTED" | sed '/^$/d')
 
           # ---- 4. 执行构建 ----
           if [ ${#UNIQUE_SERVICES[@]} -eq 0 ]; then
-              echo "没有任何微服务代码被修改，无需构建新镜像。"
-              exit 0
+            echo "没有任何微服务受影响，无需构建新镜像。"
+            exit 0
           fi
 
-          # 一次性传入全部变动服务，构建汇总与镜像清理只执行一次
-          echo "检测到以下服务代码有修改，开始构建: ${UNIQUE_SERVICES[*]}"
+          # 一次性传入全部受影响服务，构建汇总与镜像清理只执行一次
+          echo "检测到以下受影响服务，开始构建: ${UNIQUE_SERVICES[*]}"
           TAG=$TAG REGISTRY=$REGISTRY ./scripts/docker.sh build-push "${UNIQUE_SERVICES[@]}"
