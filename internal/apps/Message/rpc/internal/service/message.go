@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -21,6 +22,29 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 	"google.golang.org/protobuf/proto"
 )
+
+const (
+	maxForwardItemsHardLimit = 200
+	maxForwardPreviewLines   = 4
+)
+
+type forwardExtraItem struct {
+	SenderID     uint64            `json:"sender_id"`
+	SenderName   string            `json:"sender_name"`
+	SenderAvatar string            `json:"sender_avatar,omitempty"`
+	SendTime     int64             `json:"send_time"`
+	MsgType      int32             `json:"msg_type"`
+	Content      string            `json:"content"`
+	MediaURL     string            `json:"media_url,omitempty"`
+	Meta         map[string]string `json:"meta,omitempty"`
+}
+
+type forwardExtraPayload struct {
+	Title        string             `json:"title"`
+	PreviewLines []string           `json:"preview_lines"`
+	TotalCount   int32              `json:"total_count"`
+	Items        []forwardExtraItem `json:"items"`
+}
 
 // extraKey 以 MessageExtraKey 的数字值（而非枚举名字面量）作为 Extra map 的 key，
 // 例如 WIDTH=10 → "10"。前端据同一枚举按数字索引读取，无需匹配枚举名。
@@ -224,6 +248,70 @@ func (s *MessageService) PersistMessage(ctx context.Context, msg *svc.MessageSen
 		dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_FORMAT)] = audioMsg.Format
 		if audioMsg.Base != nil {
 			baseExt = audioMsg.Base.Ext
+		}
+	case int64(transport.MessageType_CHAT_FORWARD), int64(transport.MessageType_GROUP_FORWARD):
+		fwdMsg := &message.ForwardMessage{}
+		if err := proto.Unmarshal(msg.Payload, fwdMsg); err != nil {
+			logger.Errorf("Failed to unmarshal forward message: %v", err)
+			return nil, fmt.Errorf("%w: unmarshal forward payload: %v", ErrPoison, err)
+		}
+		if len(fwdMsg.Items) == 0 || len(fwdMsg.Items) > maxForwardItemsHardLimit {
+			return nil, fmt.Errorf("%w: invalid forward items count: %d", ErrPoison, len(fwdMsg.Items))
+		}
+
+		items := make([]forwardExtraItem, 0, len(fwdMsg.Items))
+		for _, item := range fwdMsg.Items {
+			if item == nil {
+				continue
+			}
+			msgType := item.MsgType
+			content := item.Content
+			mediaURL := item.MediaUrl
+			meta := item.Meta
+			// 禁止嵌套：遇到嵌套合并转发条目时，强制折叠为纯文本 "[聊天记录]"
+			if msgType == int32(transport.MessageType_CHAT_FORWARD) || msgType == int32(transport.MessageType_GROUP_FORWARD) {
+				msgType = int32(transport.MessageType_CHAT_TEXT)
+				content = "[聊天记录]"
+				mediaURL = ""
+				meta = nil
+			}
+			items = append(items, forwardExtraItem{
+				SenderID:     item.SenderId,
+				SenderName:   item.SenderName,
+				SenderAvatar: item.SenderAvatar,
+				SendTime:     item.SendTime,
+				MsgType:      msgType,
+				Content:      content,
+				MediaURL:     mediaURL,
+				Meta:         meta,
+			})
+		}
+		if len(items) == 0 {
+			return nil, fmt.Errorf("%w: empty forward items after sanitize", ErrPoison)
+		}
+
+		previewLines := fwdMsg.PreviewLines
+		if len(previewLines) > maxForwardPreviewLines {
+			previewLines = previewLines[:maxForwardPreviewLines]
+		}
+		totalCount := fwdMsg.TotalCount
+		if totalCount <= 0 {
+			totalCount = int32(len(items))
+		}
+
+		fwdPayload := forwardExtraPayload{
+			Title:        fwdMsg.Title,
+			PreviewLines: previewLines,
+			TotalCount:   totalCount,
+			Items:        items,
+		}
+		rawJSON, err := json.Marshal(fwdPayload)
+		if err != nil {
+			return nil, fmt.Errorf("%w: marshal forward payload: %v", ErrPoison, err)
+		}
+		dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_FORWARD_PAYLOAD)] = string(rawJSON)
+		if fwdMsg.Base != nil {
+			baseExt = fwdMsg.Base.Ext
 		}
 	}
 	// 透传客户端扩展字段（如消息引用 ext.reply），与历史接口 chatService.ts 的 extra.ext 读取口径一致

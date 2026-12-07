@@ -22,6 +22,7 @@ enum MessageType {
   CHAT_LOCATION = 105;            // 位置消息
   CHAT_CALL = 106;                // 通话消息
   CHAT_CUSTOM = 107;              // 自定义消息
+  CHAT_FORWARD = 108;             // 合并转发聊天记录
   
   // 群聊消息 200-299
   GROUP_TEXT = 200;               // 群文本消息
@@ -30,6 +31,7 @@ enum MessageType {
   GROUP_AUDIO = 203;              // 群语音消息
   GROUP_FILE = 204;               // 群文件消息
   GROUP_NOTICE = 205;             // 群公告
+  GROUP_FORWARD = 206;            // 群合并转发聊天记录
   
   // 消息状态 300-399
   MSG_ACK = 300;                  // 消息确认

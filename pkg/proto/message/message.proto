@@ -55,6 +55,8 @@ enum MessageExtraKey {
   MESSAGE_EXTRA_KEY_CALL_MEDIA_TYPE = 40;
   MESSAGE_EXTRA_KEY_CALL_END_REASON = 41;
   MESSAGE_EXTRA_KEY_CALL_ID         = 42;
+
+  MESSAGE_EXTRA_KEY_FORWARD_PAYLOAD = 50; // 合并转发快照载荷（JSON）
 }
 
 // 文本消息
@@ -281,4 +283,25 @@ message NotifyMessage {
     MessageRecall recall = 3;                  // 消息撤回
     SystemNotification system = 4;             // 系统通知
   }
+}
+
+// 合并转发单条记录快照（禁止嵌套：被选中的聊天记录折叠为文本 "[聊天记录]"）
+message ForwardItem {
+  uint64 sender_id = 1;
+  string sender_name = 2;
+  string sender_avatar = 3;
+  int64 send_time = 4;
+  int32 msg_type = 5;
+  string content = 6;
+  string media_url = 7;
+  map<string, string> meta = 8;
+}
+
+// 合并转发消息（WSMessage.Type = CHAT_FORWARD / GROUP_FORWARD）
+message ForwardMessage {
+  BaseMessage base = 1;
+  string title = 2;
+  repeated string preview_lines = 3;
+  int32 total_count = 4;
+  repeated ForwardItem items = 5;
 }

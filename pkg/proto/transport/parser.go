@@ -86,7 +86,20 @@ var msgSpecRegistry = map[MessageType]messageSpec{
 		func(m proto.Message) *message.BaseMessage { return m.(*message.CustomMessage).Base },
 		func(proto.Message) string { return "[自定义消息]" },
 	},
+	// ─── 合并转发消息 ───
+	MessageType_CHAT_FORWARD: {
+		func() proto.Message { return &message.ForwardMessage{} },
+		func(m proto.Message) *message.BaseMessage { return m.(*message.ForwardMessage).Base },
+		func(proto.Message) string { return "[聊天记录]" },
+	},
+	MessageType_GROUP_FORWARD: {
+		func() proto.Message { return &message.ForwardMessage{} },
+		func(m proto.Message) *message.BaseMessage { return m.(*message.ForwardMessage).Base },
+		func(proto.Message) string { return "[聊天记录]" },
+	},
 }
+
+const maxForwardPayloadBytes = 256 * 1024
 
 func ParseMessage(msg *WSMessage) (
 	base *message.BaseMessage,
@@ -97,6 +110,9 @@ func ParseMessage(msg *WSMessage) (
 	spec, ok := msgSpecRegistry[msg.Type]
 	if !ok {
 		return nil, "", nil, fmt.Errorf("unsupported message type: %v", msg.Type)
+	}
+	if (msg.Type == MessageType_CHAT_FORWARD || msg.Type == MessageType_GROUP_FORWARD) && len(msg.Payload) > maxForwardPayloadBytes {
+		return nil, "", nil, fmt.Errorf("forward payload too large: %d bytes", len(msg.Payload))
 	}
 
 	// 反序列化内层消息；m 持有 base 的指针，后续对 base 的修改会直接反映在 m 中
