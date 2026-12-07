@@ -15,6 +15,7 @@ message UserInfo {
   string personal_signature = 8;  // 签名
   int64 create_time = 9;          // 创建时间
   int64 update_time = 10;         // 更新时间
+  string background = 11;         // 背景图
 }
 
 enum JoinType {

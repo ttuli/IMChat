@@ -73,7 +73,7 @@ func (s *UserService) GetUsersByName(ctx context.Context, name string, limit, of
 }
 
 // UpdateUserInfo 更新用户信息
-func (s *UserService) UpdateUserInfo(ctx context.Context, id uint64, name, avatar string, gender, joinType uint8, personalSignature string) error {
+func (s *UserService) UpdateUserInfo(ctx context.Context, id uint64, name, avatar string, gender, joinType uint8, personalSignature, background string) error {
 	// 1. 查找用户
 	user, err := s.svcCtx.UserDAO.FindOneByID(ctx, id)
 	if err == gorm.ErrRecordNotFound {
@@ -98,6 +98,9 @@ func (s *UserService) UpdateUserInfo(ctx context.Context, id uint64, name, avata
 	}
 	if personalSignature != "" {
 		user.PersonalSignature = personalSignature
+	}
+	if background != "" {
+		user.Background = background
 	}
 
 	// 3. 保存

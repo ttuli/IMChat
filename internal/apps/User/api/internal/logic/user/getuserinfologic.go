@@ -51,6 +51,7 @@ func (l *GetUserInfoLogic) GetUserInfo(req *types.GetUserInfoReq) (resp *types.G
 			Avatar:            v.Avatar,
 			Phone:             v.Phone,
 			PersonalSignature: v.PersonalSignature,
+			Background:        v.Background,
 			JoinType:          v.JoinType,
 			Status:            v.Status,
 			CreateTime:        v.CreateTime,

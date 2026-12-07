@@ -26,7 +26,7 @@ func NewUpdateInfoLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Update
 }
 
 func (l *UpdateInfoLogic) UpdateInfo(in *user.UpdateInfoReq) (*user.EmptyResp, error) {
-	err := service.NewUserService(l.svcCtx).UpdateUserInfo(l.ctx, in.UserId, in.Name, in.Avatar, uint8(in.Gender), uint8(in.JoinType), in.PersonalSignature)
+	err := service.NewUserService(l.svcCtx).UpdateUserInfo(l.ctx, in.UserId, in.Name, in.Avatar, uint8(in.Gender), uint8(in.JoinType), in.PersonalSignature, in.Background)
 	if err != nil {
 		return nil, err
 	}

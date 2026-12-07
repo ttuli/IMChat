@@ -35,6 +35,7 @@ func (l *UpdateInfoLogic) UpdateInfo(req *types.UpdateInfoReq) error {
 		JoinType:          int32(req.JoinType),
 		Avatar:            req.Avatar,
 		PersonalSignature: req.PersonalSignature,
+		Background:        req.Background,
 	})
 	if err != nil {
 		return err

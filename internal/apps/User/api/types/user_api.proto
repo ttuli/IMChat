@@ -26,6 +26,8 @@ message UserInfo {
   int64 create_time = 9;
   // @gotags: json:"update_time"
   int64 update_time = 10;
+  // @gotags: json:"background"
+  string background = 11;
 }
 
 // Friend
@@ -101,6 +103,8 @@ message UpdateInfoReq {
   int32 join_type = 4;
   // @gotags: json:"personal_signature,optional"
   string personal_signature = 5;
+  // @gotags: json:"background,optional"
+  string background = 6;
 }
 
 // GetFriendsReq

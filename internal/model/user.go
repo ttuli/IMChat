@@ -11,6 +11,7 @@ type UserInfo struct {
 	UserID            uint64    `gorm:"column:user_id;primaryKey;autoIncrement;comment:用户ID (主键)" json:"user_id"`
 	UserName          string    `gorm:"column:user_name;type:varchar(64);not null;default:'';comment:用户昵称" json:"user_name"`
 	Avatar            string    `gorm:"column:avatar;type:varchar(512);not null;default:'';comment:头像URL" json:"avatar"`
+	Background        string    `gorm:"column:background;type:varchar(512);not null;default:'';comment:背景图URL" json:"background"`
 	Gender            uint8     `gorm:"column:gender;type:tinyint unsigned;not null;default:3;comment:性别: 3-未知, 1-男, 2-女" json:"gender"`
 	Phone             string    `gorm:"column:phone;type:varchar(20);not null;uniqueIndex:uni_phone;comment:手机号" json:"phone"`
 	JoinType          uint8     `gorm:"column:join_type;type:tinyint unsigned;not null;default:1;comment:添加方式: 1-需要验证, 2-直接同意" json:"join_type"`
@@ -44,6 +45,7 @@ func NewUser(name, rawPassword, phone string) (*UserInfo, error) {
 		Gender:            GenderUnknown,
 		JoinType:          JoinTypeVerify,
 		Avatar:            "",
+		Background:        "",
 		PersonalSignature: "",
 		Status:            UserStatusNormal,
 	}, nil

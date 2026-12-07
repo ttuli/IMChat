@@ -55,6 +55,7 @@ func (l *SearchFriendLogic) SearchFriend(req *types.SearchFriendReq) (resp *type
 			Avatar:            v.Avatar,
 			Phone:             v.Phone,
 			PersonalSignature: v.PersonalSignature,
+			Background:        v.Background,
 			JoinType:          v.JoinType,
 			Status:            v.Status,
 			CreateTime:        v.CreateTime,
