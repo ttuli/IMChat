@@ -88,9 +88,9 @@ message GetGroupReq {
   repeated uint64 group_ids = 1;
   // @gotags: form:"name_keyword,optional" json:"name_keyword,optional"
   string name_keyword = 2;
-  // @gotags: form:"limit,optional,default=30" json:"limit,optional,default=30"
+  // @gotags: form:"limit,optional,default=30" json:"limit,optional"
   int32 limit = 3;
-  // @gotags: form:"offset,optional,default=0" json:"offset,optional,default=0"
+  // @gotags: form:"offset,optional,default=0" json:"offset,optional"
   int32 offset = 4;
 }
 

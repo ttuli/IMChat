@@ -268,7 +268,8 @@ func (m *GroupDAO) SearchByName(ctx context.Context, keyword string, limit, offs
 	var total int64
 
 	query := m.DB.WithContext(ctx).Model(&model.Group{}).
-		Where("name LIKE ?", "%"+keyword+"%")
+		Where("name LIKE ?", "%"+keyword+"%").
+		Order("id ASC")
 
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err

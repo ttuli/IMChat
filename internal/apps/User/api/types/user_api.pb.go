@@ -384,10 +384,10 @@ type GetUserInfoReq struct {
 	Phone string `protobuf:"bytes,2,opt,name=phone,proto3" json:"phone,optional" form:"phone,optional"`
 	// @gotags: form:"name,optional" json:"name,optional"
 	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,optional" form:"name,optional"`
-	// @gotags: form:"limit,optional,default=20" json:"limit,optional,default=20"
-	Limit int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,optional,default=20" form:"limit,optional,default=20"`
-	// @gotags: form:"offset,optional,default=0" json:"offset,optional,default=0"
-	Offset        int32 `protobuf:"varint,5,opt,name=offset,proto3" json:"offset,optional,default=0" form:"offset,optional,default=0"`
+	// @gotags: form:"limit,optional,default=20" json:"limit,optional"
+	Limit int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,optional" form:"limit,optional,default=20"`
+	// @gotags: form:"offset,optional,default=0" json:"offset,optional"
+	Offset        int32 `protobuf:"varint,5,opt,name=offset,proto3" json:"offset,optional" form:"offset,optional,default=0"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1149,10 +1149,10 @@ type SearchFriendReq struct {
 	Id uint64 `protobuf:"varint,2,opt,name=id,proto3" json:"id,optional" form:"id,optional"`
 	// @gotags: form:"phone,optional" json:"phone,optional"
 	Phone string `protobuf:"bytes,3,opt,name=phone,proto3" json:"phone,optional" form:"phone,optional"`
-	// @gotags: form:"limit,optional,default=30" json:"limit,optional,default=30"
-	Limit int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,optional,default=30" form:"limit,optional,default=30"`
-	// @gotags: form:"offset,optional,default=0" json:"offset,optional,default=0"
-	Offset        int32 `protobuf:"varint,5,opt,name=offset,proto3" json:"offset,optional,default=0" form:"offset,optional,default=0"`
+	// @gotags: form:"limit,optional,default=30" json:"limit,optional"
+	Limit int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,optional" form:"limit,optional,default=30"`
+	// @gotags: form:"offset,optional,default=0" json:"offset,optional"
+	Offset        int32 `protobuf:"varint,5,opt,name=offset,proto3" json:"offset,optional" form:"offset,optional,default=0"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

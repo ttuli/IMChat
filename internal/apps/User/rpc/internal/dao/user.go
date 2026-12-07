@@ -213,7 +213,7 @@ func (m *UserDAO) FindByName(ctx context.Context, name string, limit, offset int
 	if offset > 120 {
 		return users, nil
 	}
-	if err := m.DB.WithContext(ctx).Where("user_name LIKE ?", "%"+name+"%").Limit(int(limit)).Offset(int(offset)).Find(&users).Error; err != nil {
+	if err := m.DB.WithContext(ctx).Where("user_name LIKE ?", "%"+name+"%").Order("user_id ASC").Limit(int(limit)).Offset(int(offset)).Find(&users).Error; err != nil {
 		return nil, err
 	}
 	return users, nil
