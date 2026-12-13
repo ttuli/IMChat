@@ -38,6 +38,13 @@ func NewSessionDAO(dbSource string, redisConf redis.RedisConf) *SessionDAO {
 	if err != nil {
 		panic(err)
 	}
+	// 主动回收闲置/长生命周期连接，避免连接被 MySQL wait_timeout 或跨节点网络回收后触发 write: broken pipe
+	if sqlDB, err := db.DB(); err == nil {
+		sqlDB.SetMaxIdleConns(10)
+		sqlDB.SetMaxOpenConns(50)
+		sqlDB.SetConnMaxIdleTime(3 * time.Minute)
+		sqlDB.SetConnMaxLifetime(5 * time.Minute)
+	}
 
 	if err := db.AutoMigrate(&model.Session{}, &model.UserSession{}); err != nil {
 		panic(err)

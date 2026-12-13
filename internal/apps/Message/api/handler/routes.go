@@ -16,9 +16,7 @@ import (
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 	server.Use(middleware.WithJwtAuth(serverCtx.TokenManager))
 	server.AddRoutes(
-		rest.WithMiddlewares([]rest.Middleware{
-			middleware.WithJwtAuth(serverCtx.TokenManager),
-		}, []rest.Route{
+		[]rest.Route{
 			{
 				// 获取会话
 				Method:  http.MethodGet,
@@ -67,7 +65,7 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 				Path:    "/turnCredential",
 				Handler: message.GetTurnCredentialHandler(serverCtx),
 			},
-		}...),
+		},
 		rest.WithPrefix("/message"),
 	)
 }

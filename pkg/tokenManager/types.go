@@ -39,6 +39,8 @@ type TokenManager struct {
 }
 
 func NewTokenManager(c TokenConfig) *TokenManager {
+	// Redis 7.0 不支持 CLIENT SETINFO，禁用以避免建连多一次 RTT 及误触发熔断器
+	c.RedisConf.DisableIdentity = true
 	return &TokenManager{
 		c:     c,
 		Redis: redis.MustNewRedis(c.RedisConf),

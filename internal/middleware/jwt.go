@@ -33,17 +33,17 @@ func WithJwtAuth(validator TokenValidator) rest.Middleware {
 			// 1. 提取 token
 			tokenString := tokenmanager.ExtractToken(r)
 			if tokenString == "" {
-				resultx.ErrorProtoCtx(ctx, w, r, xerr.New(transport.ErrorCode_ERR_UNAUTHORIZED, "身份已过期"))
+				resultx.ErrorProtoStatusCtx(ctx, w, r, http.StatusUnauthorized, xerr.New(transport.ErrorCode_ERR_UNAUTHORIZED, "身份已过期"))
 				return
 			}
 			// 2. 验证 token
 			userID, err := validator.ValidateToken(ctx, tokenString)
 			if err != nil {
 				if v, ok := err.(*xerr.Error); ok {
-					resultx.ErrorProtoCtx(ctx, w, r, v)
+					resultx.ErrorProtoStatusCtx(ctx, w, r, http.StatusUnauthorized, v)
 					return
 				}
-				resultx.ErrorProtoCtx(ctx, w, r, xerr.Wrap(err, transport.ErrorCode_ERR_UNAUTHORIZED, "身份已过期"))
+				resultx.ErrorProtoStatusCtx(ctx, w, r, http.StatusUnauthorized, xerr.Wrap(err, transport.ErrorCode_ERR_UNAUTHORIZED, "身份已过期"))
 				return
 			}
 

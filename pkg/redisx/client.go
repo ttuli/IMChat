@@ -84,6 +84,10 @@ func NewClient(conf redis.RedisConf, optFns ...Option) (*Client, error) {
 		fn(&opts)
 	}
 
+	// 集群 Redis 为 7.0，不支持 go-redis 建连默认发送的 CLIENT SETINFO（7.2+ 才引入）。
+	// 不禁用的话每次新建连接都会多一次 RTT、产生 Jaeger error span，并可能计入 go-zero 熔断器失败率。
+	conf.DisableIdentity = true
+
 	rdb, err := redis.NewRedis(conf)
 	if err != nil {
 		return nil, err

@@ -423,3 +423,49 @@ func TestMaxSeqEmptySession(t *testing.T) {
 		t.Fatalf("MaxSeq = %d, want 0", got)
 	}
 }
+
+// 批量未读统计应与单会话 CountUnread 口径完全一致：无新消息会话零计、排除本人及通知类消息。
+func TestCountUnreadBatch(t *testing.T) {
+	d := newTestDAO(t, 5)
+	ctx := context.Background()
+	const me = uint64(100)
+	const other = uint64(200)
+
+	sUnread := "test-batch-unread"
+	sAllRead := "test-batch-read"
+	sEmpty := "test-batch-empty"
+	for _, sid := range []string{sUnread, sAllRead, sEmpty} {
+		resetSession(t, d, sid)
+	}
+
+	if err := d.AppendMessages(ctx, sUnread, []*model.Message{
+		testMsg(sUnread, 10, other, int16(transport.MessageType_CHAT_TEXT)),
+		testMsg(sUnread, 20, me, int16(transport.MessageType_CHAT_TEXT)),    // 本人发送不计未读
+		testMsg(sUnread, 30, other, int16(transport.MessageType_MSG_OP_RECALL)), // 通知类不计未读
+		testMsg(sUnread, 40, other, int16(transport.MessageType_CHAT_TEXT)),
+		testMsg(sUnread, 50, other, int16(transport.MessageType_CHAT_TEXT)),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.AppendMessages(ctx, sAllRead, []*model.Message{
+		testMsg(sAllRead, 10, other, int16(transport.MessageType_CHAT_TEXT)),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	got := d.CountUnreadBatch(ctx, []UnreadCursor{
+		{SessionID: sUnread, AfterSeq: 10},
+		{SessionID: sAllRead, AfterSeq: 10},
+		{SessionID: sEmpty, AfterSeq: 0},
+	}, me)
+
+	if got[sUnread] != 2 {
+		t.Fatalf("sUnread = %d, want 2", got[sUnread])
+	}
+	if got[sAllRead] != 0 {
+		t.Fatalf("sAllRead = %d, want 0", got[sAllRead])
+	}
+	if got[sEmpty] != 0 {
+		t.Fatalf("sEmpty = %d, want 0", got[sEmpty])
+	}
+}

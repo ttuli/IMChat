@@ -3,6 +3,7 @@ package dao
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"IM2/internal/apps/Message/rpc/config"
@@ -332,6 +333,106 @@ func (m *MessageDAO) CountUnread(ctx context.Context, sessionID string, afterSeq
 		return 0, nil
 	}
 	return uint64(result[0].N), nil
+}
+
+// UnreadCursor 表示一个会话的未读统计游标（统计 seq > AfterSeq 的未读数）。
+type UnreadCursor struct {
+	SessionID string
+	AfterSeq  uint64
+}
+
+// CountUnreadBatch 批量统计多个会话的未读消息数（保留单会话 UnreadCountLimit 上限语义）。
+//
+// 两阶段执行，避免逐会话串行 N+1 往返拖垮 GetUserSessions：
+//  1. 一次 Distinct("session_id") 经 {session_id, max_seq} 索引筛出真正存在
+//     max_seq > afterSeq 候选桶的会话（大多数已读会话零开销跳过）；
+//  2. 仅对命中的候选会话并发（上限 8）调用 CountUnread 精确计数。
+//
+// 若阶段 1 失败，退化为对全部会话执行受限并发 CountUnread；单个会话统计失败仅记日志并按 0 返回。
+func (m *MessageDAO) CountUnreadBatch(ctx context.Context, cursors []UnreadCursor, excludeUser uint64) map[string]uint64 {
+	counts := make(map[string]uint64, len(cursors))
+	if len(cursors) == 0 {
+		return counts
+	}
+
+	candidates, err := m.findSessionsWithBucketsAfter(ctx, cursors)
+	if err != nil {
+		logger.Errorf("[MessageDAO] CountUnreadBatch prefilter failed, fallback to concurrent count: %v", err)
+		candidates = cursors
+	}
+	if len(candidates) == 0 {
+		return counts
+	}
+
+	const maxConcurrency = 8
+	sem := make(chan struct{}, maxConcurrency)
+	var (
+		wg sync.WaitGroup
+		mu sync.Mutex
+	)
+	for _, cur := range candidates {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(c UnreadCursor) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			unread, cntErr := m.CountUnread(ctx, c.SessionID, c.AfterSeq, excludeUser)
+			if cntErr != nil {
+				logger.Errorf("count unread for session %s failed: %v", c.SessionID, cntErr)
+				return
+			}
+			if unread > 0 {
+				mu.Lock()
+				counts[c.SessionID] = unread
+				mu.Unlock()
+			}
+		}(cur)
+	}
+	wg.Wait()
+	return counts
+}
+
+// findSessionsWithBucketsAfter 一次（或按 200 分片）Distinct 找出存在 max_seq > afterSeq 桶的会话。
+func (m *MessageDAO) findSessionsWithBucketsAfter(ctx context.Context, cursors []UnreadCursor) ([]UnreadCursor, error) {
+	const chunkSize = 200
+	cursorByID := make(map[string]UnreadCursor, len(cursors))
+	for _, c := range cursors {
+		cursorByID[c.SessionID] = c
+	}
+
+	matched := make([]UnreadCursor, 0)
+	seen := make(map[string]struct{})
+	for start := 0; start < len(cursors); start += chunkSize {
+		end := start + chunkSize
+		if end > len(cursors) {
+			end = len(cursors)
+		}
+		orFilters := make(bson.A, 0, end-start)
+		for _, c := range cursors[start:end] {
+			orFilters = append(orFilters, bson.M{
+				"session_id": c.SessionID,
+				"max_seq":    bson.M{"$gt": c.AfterSeq},
+			})
+		}
+		rawIDs, err := m.coll().Distinct(ctx, "session_id", bson.M{"$or": orFilters})
+		if err != nil {
+			return nil, err
+		}
+		for _, raw := range rawIDs {
+			sid, ok := raw.(string)
+			if !ok {
+				continue
+			}
+			if _, dup := seen[sid]; dup {
+				continue
+			}
+			if cur, exists := cursorByID[sid]; exists {
+				seen[sid] = struct{}{}
+				matched = append(matched, cur)
+			}
+		}
+	}
+	return matched, nil
 }
 
 // FindByMsgID 根据 msg_id 查询单条消息；sessionID 非空时只在该会话的桶里找。
