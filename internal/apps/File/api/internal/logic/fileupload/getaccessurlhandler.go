@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"os"
 	"time"
 
 	"IM2/internal/apps/File/api/svc"
@@ -14,7 +13,6 @@ import (
 	"IM2/pkg/xerr"
 
 	"github.com/aliyun/alibabacloud-oss-go-sdk-v2/oss/credentials"
-	stscredentials "github.com/aliyun/credentials-go/credentials"
 )
 
 type GetAccessUrlLogic struct {
@@ -48,22 +46,8 @@ func (l *GetAccessUrlLogic) GetAccessUrlLogic(req *types.GetAccessUrlReq) (*type
 	if err != nil {
 		return nil, xerr.Wrap(err, transport.ErrorCode_ERR_INTERNAL_SERVER, "获取文件状态失败")
 	}
-	// 2. 获取 STS 临时凭证
-	config := new(stscredentials.Config).
-		SetType("ram_role_arn").
-		SetAccessKeyId(os.Getenv("OSS_ACCESS_KEY_ID")).
-		SetAccessKeySecret(os.Getenv("OSS_ACCESS_KEY_SECRET")).
-		SetRoleArn(os.Getenv("OSS_STS_ROLE_ARN")).
-		SetRoleSessionName("Role_Session_Name").
-		SetPolicy("").
-		SetRoleSessionExpiration(3600)
-
-	provider, err := stscredentials.NewCredential(config)
-	if err != nil {
-		return nil, xerr.Wrap(err, transport.ErrorCode_ERR_INTERNAL_SERVER, "获取凭证失败")
-	}
-
-	cred, err := provider.GetCredential()
+	// 2. 从进程级缓存获取 STS 临时凭证（含后台提前刷新与并发去重）
+	cred, err := l.svcCtx.StsProvider.GetCredentials(l.ctx)
 	if err != nil {
 		return nil, xerr.Wrap(err, transport.ErrorCode_ERR_INTERNAL_SERVER, "获取凭证失败")
 	}
@@ -75,7 +59,6 @@ func (l *GetAccessUrlLogic) GetAccessUrlLogic(req *types.GetAccessUrlReq) (*type
 	default:
 		method = "GET"
 	}
-	fmt.Println(method)
 
 	// 3. 构造目标文件的 GET 请求
 	host := fmt.Sprintf("https://%s.oss-%s.aliyuncs.com", bucketName, region)
@@ -101,9 +84,9 @@ func (l *GetAccessUrlLogic) GetAccessUrlLogic(req *types.GetAccessUrlReq) (*type
 		Key:     &req.FileKey,
 		Request: httpReq,
 		Credentials: &credentials.Credentials{
-			AccessKeyID:     *cred.AccessKeyId,
-			AccessKeySecret: *cred.AccessKeySecret,
-			SecurityToken:   *cred.SecurityToken,
+			AccessKeyID:     cred.AccessKeyID,
+			AccessKeySecret: cred.AccessKeySecret,
+			SecurityToken:   cred.SecurityToken,
 		},
 		AuthMethodQuery: true,
 		Time:            time.Now().UTC().Add(15 * time.Minute), // URL 15 分钟后过期

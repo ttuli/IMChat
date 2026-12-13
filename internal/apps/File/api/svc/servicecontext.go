@@ -23,15 +23,20 @@ type ServiceContext struct {
 	user.User
 	*tokenmanager.TokenManager
 
-	AvatarOss *manager.OssManager
-	FileOss   *manager.OssManager
-	ImageOss  *manager.OssManager
+	AvatarOss   *manager.OssManager
+	FileOss     *manager.OssManager
+	ImageOss    *manager.OssManager
+	StsProvider *manager.STSCredentialProvider
 
 	// ReleaseFeed 下载入口读取的更新源；为 nil 时 /release/* 返回 404（未配置或配置无效）
 	ReleaseFeed *releasefeed.ReleaseFeed
 }
 
 func NewServiceContext(c config.Config) *ServiceContext {
+	stsProvider := manager.NewSTSCredentialProviderFromEnv()
+	// 启动时异步预热首份 STS 凭证，避免首个文件签名/访问请求遭遇冷连接慢调用
+	stsProvider.WarmupAsync()
+
 	return &ServiceContext{
 		Config: c,
 		User: user.NewUser(zrpc.MustNewClient(c.UserRpc,
@@ -41,6 +46,7 @@ func NewServiceContext(c config.Config) *ServiceContext {
 		AvatarOss:   manager.NewOssManager(c.Oss.Avatar),
 		FileOss:     manager.NewOssManager(c.Oss.ChatFile),
 		ImageOss:    manager.NewOssManager(c.Oss.ChatImage),
+		StsProvider: stsProvider,
 		ReleaseFeed: newReleaseFeed(c.Release),
 	}
 }

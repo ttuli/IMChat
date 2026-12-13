@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"hash"
 	"io"
-	"os"
 	"time"
 
 	"IM2/internal/apps/File/api/svc"
@@ -19,7 +18,6 @@ import (
 	tokenmanager "IM2/pkg/tokenManager"
 	"IM2/pkg/xerr"
 
-	"github.com/aliyun/credentials-go/credentials"
 	"github.com/zeromicro/go-zero/core/logx"
 )
 
@@ -86,23 +84,8 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 		}, nil
 	}
 
-	config := new(credentials.Config).
-		SetType("ram_role_arn").
-		SetAccessKeyId(os.Getenv("OSS_ACCESS_KEY_ID")).
-		SetAccessKeySecret(os.Getenv("OSS_ACCESS_KEY_SECRET")).
-		SetRoleArn(os.Getenv("OSS_STS_ROLE_ARN")).
-		SetRoleSessionName("Role_Session_Name").
-		SetPolicy("").
-		SetRoleSessionExpiration(3600)
-
-	// 根据配置创建凭证提供器
-	provider, err := credentials.NewCredential(config)
-	if err != nil {
-		return nil, xerr.Wrap(err, transport.ErrorCode_ERR_INTERNAL_SERVER, "获取签名失败")
-	}
-
-	// 从凭证提供器获取凭证
-	cred, err := provider.GetCredential()
+	// 从进程级缓存获取 STS 临时凭证（含后台提前刷新与并发去重）
+	cred, err := l.svcCtx.StsProvider.GetCredentials(l.ctx)
 	if err != nil {
 		return nil, xerr.Wrap(err, transport.ErrorCode_ERR_INTERNAL_SERVER, "获取签名失败")
 	}
@@ -128,9 +111,9 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 		"conditions": []any{
 			map[string]string{"bucket": bucketName},
 			map[string]string{"x-oss-signature-version": "OSS4-HMAC-SHA256"},
-			map[string]string{"x-oss-credential": fmt.Sprintf("%v/%v/%v/%v/aliyun_v4_request", *cred.AccessKeyId, date, region, product)},
+			map[string]string{"x-oss-credential": fmt.Sprintf("%v/%v/%v/%v/aliyun_v4_request", cred.AccessKeyID, date, region, product)},
 			map[string]string{"x-oss-date": utcTime.Format("20060102T150405Z")},
-			map[string]string{"x-oss-security-token": *cred.SecurityToken},
+			map[string]string{"x-oss-security-token": cred.SecurityToken},
 			map[string]string{"callback": callbackBase64},
 		},
 	}
@@ -146,7 +129,7 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 
 	hmacHash := func() hash.Hash { return sha256.New() }
 	// 构建signing key
-	signingKey := "aliyun_v4" + *cred.AccessKeySecret
+	signingKey := "aliyun_v4" + cred.AccessKeySecret
 	h1 := hmac.New(hmacHash, []byte(signingKey))
 	io.WriteString(h1, date)
 	h1Key := h1.Sum(nil)
@@ -169,9 +152,9 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 	// 构建返回给前端的表单
 	policyToken := &types.PolicyToken{
 		Policy:               stringToSign,
-		SecurityToken:        *cred.SecurityToken,
+		SecurityToken:        cred.SecurityToken,
 		XOssSignatureVersion: "OSS4-HMAC-SHA256",
-		XOssCredential:       fmt.Sprintf("%v/%v/%v/%v/aliyun_v4_request", *cred.AccessKeyId, date, region, product),
+		XOssCredential:       fmt.Sprintf("%v/%v/%v/%v/aliyun_v4_request", cred.AccessKeyID, date, region, product),
 		XOssDate:             utcTime.UTC().Format("20060102T150405Z"),
 		Signature:            signature,
 		Host:                 host,           // 返回 OSS 上传地址
