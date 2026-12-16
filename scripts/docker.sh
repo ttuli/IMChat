@@ -60,24 +60,31 @@ SERVICES=(
 # ========== 构建缓存 ==========
 
 # 生成 buildx 缓存参数，结果写入全局数组 CACHE_ARGS
-# 所有目标共享同一个 builder 阶段，因此使用统一缓存 scope，公共层只存一份
+# 所有目标共享同一个 builder 与 runtime 基础层：仅由单个代表 target 写入共享缓存，
+# 避免 bake 并行 target 同时写同一 scope 导致缓存索引与 blob 相互覆盖（push 时报 content digest not found）。
+# 参数:
+#   $1 cache_writer: 唯一负责写入共享缓存的 target 名
+#   $2 skip_from:    传 "skip-from" 时跳过 cache-from，仅写 cache-to（远端缓存损坏/淘汰时自愈重试）
 build_cache_args() {
+    local cache_writer="$1"
+    local skip_from="${2:-}"
     CACHE_ARGS=()
     case "$BUILD_CACHE" in
         none) ;;
         gha)
-            CACHE_ARGS=(
-                --set "*.cache-from=type=gha,scope=im2-shared"
-                --set "*.cache-to=type=gha,mode=max,scope=im2-shared"
-            )
+            local scope="${GHA_CACHE_SCOPE:-im2-shared-v2}"
+            if [[ "$skip_from" != "skip-from" ]]; then
+                CACHE_ARGS+=(--set "*.cache-from=type=gha,scope=${scope}")
+            fi
+            CACHE_ARGS+=(--set "${cache_writer}.cache-to=type=gha,mode=max,scope=${scope},ignore-error=true")
             ;;
         registry)
             # image-manifest/oci-mediatypes 提升对各类 registry(含 ACR) 的兼容性
             local ref="${REGISTRY}/buildcache:shared"
-            CACHE_ARGS=(
-                --set "*.cache-from=type=registry,ref=${ref}"
-                --set "*.cache-to=type=registry,ref=${ref},mode=max,image-manifest=true,oci-mediatypes=true"
-            )
+            if [[ "$skip_from" != "skip-from" ]]; then
+                CACHE_ARGS+=(--set "*.cache-from=type=registry,ref=${ref}")
+            fi
+            CACHE_ARGS+=(--set "${cache_writer}.cache-to=type=registry,ref=${ref},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true")
             ;;
         *)
             log_error "未知 BUILD_CACHE: ${BUILD_CACHE} (可选 none|gha|registry)"
@@ -111,7 +118,14 @@ do_build_push() {
         targets=("${requested[@]}")
     fi
 
-    build_cache_args
+    local cache_writer
+    if [[ "${targets[0]}" == "default" ]]; then
+        cache_writer="${SERVICES[0]}"
+    else
+        cache_writer="${targets[0]}"
+    fi
+
+    build_cache_args "$cache_writer"
 
     # bake 在同一次构建中并行处理全部目标，builder 阶段跨目标自动去重；
     # 容器驱动下镜像不落本地，构建与推送合并为一步 (--push)
@@ -120,8 +134,21 @@ do_build_push() {
         --push \
         ${CACHE_ARGS[@]+"${CACHE_ARGS[@]}"} \
         "${targets[@]}"; then
-        log_error "✗ 构建/推送失败: ${targets[*]}"
-        exit 1
+        if [[ "$BUILD_CACHE" != "none" ]]; then
+            log_warn "带远端缓存构建/推送失败，跳过 cache-from 重新构建并刷新缓存 (${cache_writer})..."
+            build_cache_args "$cache_writer" "skip-from"
+            if ! docker buildx bake \
+                -f "$BAKE_FILE" \
+                --push \
+                ${CACHE_ARGS[@]+"${CACHE_ARGS[@]}"} \
+                "${targets[@]}"; then
+                log_error "✗ 构建/推送失败: ${targets[*]}"
+                exit 1
+            fi
+        else
+            log_error "✗ 构建/推送失败: ${targets[*]}"
+            exit 1
+        fi
     fi
 
     log_info "${GREEN}✓${NC} 构建并推送成功 (${TAG} + latest): ${BOLD}${targets[*]}${NC}"
