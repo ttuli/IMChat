@@ -377,6 +377,10 @@ func GroupNotifyPreview(opType message.GroupOperationType) string {
 		message.GroupOperationType_GROUP_OP_INFO_UPDATE_NAME,
 		message.GroupOperationType_GROUP_OP_INFO_UPDATE_NOTICE:
 		return "群信息已更新"
+	case message.GroupOperationType_GROUP_OP_SET_ADMIN:
+		return "被设为管理员"
+	case message.GroupOperationType_GROUP_OP_REMOVE_ADMIN:
+		return "被取消管理员"
 	default:
 		return "群通知"
 	}

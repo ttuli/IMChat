@@ -149,7 +149,7 @@ func (s *GroupService) SetMemberRole(ctx context.Context, groupID, operatorID, u
 	}
 
 	// 3. 检查目标成员存在
-	_, err = s.svcCtx.GroupDAO.FindMember(ctx, groupID, userID)
+	target, err := s.svcCtx.GroupDAO.FindMember(ctx, groupID, userID)
 	if err == gorm.ErrRecordNotFound {
 		return xerr.New(transport.ErrorCode_ERR_NOT_FOUND, "该用户不是群成员")
 	}
@@ -157,15 +157,31 @@ func (s *GroupService) SetMemberRole(ctx context.Context, groupID, operatorID, u
 		return xerr.Wrap(err, transport.ErrorCode_ERR_DATABASE, "查询成员失败")
 	}
 
-	// 4. 不能设置为群主角色
+	// 4. 校验目标角色（不允许直接设为群主，仅允许设为管理员或普通成员）
 	if role == model.GroupRoleOwner {
 		return xerr.New(transport.ErrorCode_ERR_INVALID_PARAMS, "不能直接设置群主，请使用转让群主功能")
+	}
+	if role != model.GroupRoleAdmin && role != model.GroupRoleMember {
+		return xerr.New(transport.ErrorCode_ERR_INVALID_PARAMS, "无效的群角色")
+	}
+
+	// 角色未发生变化，幂等返回，避免重复发通知
+	if target.Role == role {
+		return nil
 	}
 
 	// 5. 更新角色
 	if err := s.svcCtx.GroupDAO.UpdateMember(ctx, groupID, userID, map[string]any{"role": role}); err != nil {
 		return xerr.Wrap(err, transport.ErrorCode_ERR_DATABASE, "更新角色失败")
 	}
+
+	// 6. 发送群组角色变更通知（落库并实时扇出给全群成员）
+	opType := message.GroupOperationType_GROUP_OP_REMOVE_ADMIN
+	if role == model.GroupRoleAdmin {
+		opType = message.GroupOperationType_GROUP_OP_SET_ADMIN
+	}
+	wsMsg := util.NewGroupOperationMsg(opType, groupID, []uint64{userID}, operatorID, nil)
+	s.publishGroupNotify(wsMsg, s.groupMemberSnapshot(ctx, groupID))
 
 	return nil
 }

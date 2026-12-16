@@ -255,6 +255,8 @@ enum GroupOperationType {
   GROUP_OP_UNMUTE = 8;            // 取消禁言
   GROUP_OP_INFO_UPDATE_NAME = 9;  // 群名称更新
   GROUP_OP_INFO_UPDATE_NOTICE = 10; // 群公告更新
+  GROUP_OP_SET_ADMIN = 11;        // 设为管理员
+  GROUP_OP_REMOVE_ADMIN = 12;     // 取消管理员
 }
 
 // 群组操作通知（作为 NotifyMessage 的 oneof 载荷投递，
