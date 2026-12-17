@@ -3,9 +3,12 @@
 // 所有服务共用根目录 Dockerfile：builder 阶段一次性编译全部二进制，
 // bake 在同一次构建中并行产出各服务镜像，公共阶段自动去重。
 //
+// 注意：此处仅打 :${TAG}，:latest 由 scripts/docker.sh 推送完成后通过
+// `docker buildx imagetools create` 在服务端直接复制 manifest，避免重复推层。
+//
 // 通常经由 scripts/docker.sh 调用，也可直接使用:
-//   REGISTRY=xxx TAG=xxx docker buildx bake --push             # 全部服务
-//   REGISTRY=xxx TAG=xxx docker buildx bake --push user-api    # 指定服务
+//   REGISTRY=xxx TAG=xxx docker buildx bake --load             # 全部服务
+//   REGISTRY=xxx TAG=xxx docker buildx bake --load user-api    # 指定服务
 
 variable "REGISTRY" {
   default = "registry.cn-shenzhen.aliyuncs.com/im2"
@@ -28,13 +31,11 @@ target "service" {
       { name = "auth-rpc", etc = "internal/apps/Auth/rpc/etc" },
       { name = "group-rpc", etc = "internal/apps/Group/rpc/etc" },
       { name = "message-rpc", etc = "internal/apps/Message/rpc/etc" },
-      { name = "llm-rpc", etc = "internal/apps/Llm/rpc/etc" },
       { name = "user-api", etc = "internal/apps/User/api/etc" },
       { name = "auth-api", etc = "internal/apps/Auth/api/etc" },
       { name = "group-api", etc = "internal/apps/Group/api/etc" },
       { name = "message-api", etc = "internal/apps/Message/api/etc" },
       { name = "file-api", etc = "internal/apps/File/api/etc" },
-      { name = "llm-api", etc = "internal/apps/Llm/api/etc" },
       { name = "websocket", etc = "internal/apps/websocket/gateway/etc" },
     ]
   }
@@ -49,7 +50,6 @@ target "service" {
   }
   tags = [
     "${REGISTRY}/${item.name}:${TAG}",
-    "${REGISTRY}/${item.name}:latest",
   ]
   // 与旧 docker build 保持一致的单一 manifest，不生成 provenance/image index
   attest = ["type=provenance,disabled=true"]

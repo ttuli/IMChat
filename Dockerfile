@@ -22,13 +22,11 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     go build -ldflags="-s -w" -o /out/auth-rpc    ./cmd/Auth/rpc    && \
     go build -ldflags="-s -w" -o /out/group-rpc   ./cmd/Group/rpc   && \
     go build -ldflags="-s -w" -o /out/message-rpc ./cmd/Message/rpc && \
-    go build -ldflags="-s -w" -o /out/llm-rpc     ./cmd/Llm/rpc     && \
     go build -ldflags="-s -w" -o /out/user-api    ./cmd/User/api    && \
     go build -ldflags="-s -w" -o /out/auth-api    ./cmd/Auth/api    && \
     go build -ldflags="-s -w" -o /out/group-api   ./cmd/Group/api   && \
     go build -ldflags="-s -w" -o /out/message-api ./cmd/Message/api && \
     go build -ldflags="-s -w" -o /out/file-api    ./cmd/File/api    && \
-    go build -ldflags="-s -w" -o /out/llm-api     ./cmd/Llm/api     && \
     go build -ldflags="-s -w" -o /out/websocket   ./cmd/websocket
 
 FROM alpine:latest AS runtime
