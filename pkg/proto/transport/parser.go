@@ -17,8 +17,16 @@ type messageSpec struct {
 	getPreview func(proto.Message) string
 }
 
+var stickerSpec = messageSpec{
+	func() proto.Message { return &message.StickerMessage{} },
+	func(m proto.Message) *message.BaseMessage { return m.(*message.StickerMessage).Base },
+	func(m proto.Message) string { return m.(*message.StickerMessage).Preview() },
+}
+
 // msgSpecRegistry 消息类型 → 反序列化规则 的映射表
 var msgSpecRegistry = map[MessageType]messageSpec{
+	MessageType_CHAT_STICKER:  stickerSpec,
+	MessageType_GROUP_STICKER: stickerSpec,
 	// ─── 文本消息 ───
 	MessageType_CHAT_TEXT: {
 		func() proto.Message { return &message.TextMessage{} },
@@ -119,6 +127,11 @@ func ParseMessage(msg *WSMessage) (
 	m := spec.newMsg()
 	if err := proto.Unmarshal(msg.Payload, m); err != nil {
 		return nil, "", nil, err
+	}
+	if sticker, ok := m.(*message.StickerMessage); ok {
+		if err := sticker.Validate(); err != nil {
+			return nil, "", nil, err
+		}
 	}
 
 	// repack 闭包：捕获 m 与原始 msg，调用时将当前 m（base 已被外部修改）

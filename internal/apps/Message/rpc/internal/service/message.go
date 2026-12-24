@@ -52,6 +52,23 @@ func extraKey(k message.MessageExtraKey) string {
 	return strconv.Itoa(int(k))
 }
 
+// 历史接口仅返回 content 和 extra，保留名称和包内标识，不存客户端资源路径。
+func applyStickerPayload(dbMsg *model.Message, payload []byte) (map[string]string, error) {
+	var sticker message.StickerMessage
+	if err := proto.Unmarshal(payload, &sticker); err != nil {
+		return nil, fmt.Errorf("%w: unmarshal sticker payload: %v", ErrPoison, err)
+	}
+	if err := sticker.Validate(); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrPoison, err)
+	}
+	dbMsg.Content = sticker.Preview()
+	dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_NAME)] = sticker.Name
+	dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_STICKER_PACK_ID)] = sticker.PackId
+	dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_STICKER_ID)] = sticker.StickerId
+	dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_STICKER_VERSION)] = sticker.Version
+	return sticker.Base.Ext, nil
+}
+
 // GetHistory 获取历史消息（基于 Seq 区间分页）
 // startSeq/endSeq 负数表示无界，limit 兜底最大 100。
 func (s *MessageService) GetHistory(ctx context.Context, conversationID string, startSeq, endSeq int64, limit int) ([]*model.Message, error) {
@@ -174,6 +191,12 @@ func (s *MessageService) PersistMessage(ctx context.Context, msg *svc.MessageSen
 
 	var baseExt map[string]string
 	switch msg.MsgType {
+	case int64(transport.MessageType_CHAT_STICKER), int64(transport.MessageType_GROUP_STICKER):
+		var err error
+		baseExt, err = applyStickerPayload(dbMsg, msg.Payload)
+		if err != nil {
+			return nil, err
+		}
 	case int64(transport.MessageType_CHAT_TEXT), int64(transport.MessageType_GROUP_TEXT):
 		textMsg := &message.TextMessage{}
 		if err := proto.Unmarshal(msg.Payload, textMsg); err != nil {
@@ -268,6 +291,7 @@ func (s *MessageService) PersistMessage(ctx context.Context, msg *svc.MessageSen
 			content := item.Content
 			mediaURL := item.MediaUrl
 			meta := item.Meta
+			delete(meta, "reply")
 			// 禁止嵌套：遇到嵌套合并转发条目时，强制折叠为纯文本 "[聊天记录]"
 			if msgType == int32(transport.MessageType_CHAT_FORWARD) || msgType == int32(transport.MessageType_GROUP_FORWARD) {
 				msgType = int32(transport.MessageType_CHAT_TEXT)

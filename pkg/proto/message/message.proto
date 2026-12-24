@@ -57,6 +57,11 @@ enum MessageExtraKey {
   MESSAGE_EXTRA_KEY_CALL_ID         = 42;
 
   MESSAGE_EXTRA_KEY_FORWARD_PAYLOAD = 50; // 合并转发快照载荷（JSON）
+
+  // 贴纸名称复用 NAME=2，资源地址由客户端清单解析。
+  MESSAGE_EXTRA_KEY_STICKER_PACK_ID = 60;
+  MESSAGE_EXTRA_KEY_STICKER_ID = 61;
+  MESSAGE_EXTRA_KEY_STICKER_VERSION = 62;
 }
 
 // 文本消息
@@ -72,6 +77,15 @@ message AtInfo {
   string user_name = 2;           // 被@的用户名
   int32 offset = 3;               // 在文本中的偏移量
   int32 length = 4;               // 长度
+}
+
+// 内置贴纸。名称供会话摘要、搜索和本地缺少资源时展示。
+message StickerMessage {
+  BaseMessage base = 1;
+  string pack_id = 2;
+  string sticker_id = 3;
+  uint32 version = 4;
+  string name = 5;
 }
 
 // 图片消息

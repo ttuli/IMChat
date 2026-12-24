@@ -11,6 +11,52 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+func TestParseStickerMessage(t *testing.T) {
+	for _, typ := range []transport.MessageType{transport.MessageType_CHAT_STICKER, transport.MessageType_GROUP_STICKER} {
+		if !util.IsChatMessage(typ) || util.IsPrivateChatMessage(typ) != (typ == transport.MessageType_CHAT_STICKER) {
+			t.Fatalf("incorrect chat routing for %s", typ)
+		}
+		m := &message.StickerMessage{
+			Base:   &message.BaseMessage{ClientId: "cid", Target: 2, Ext: map[string]string{"reply": "quoted"}},
+			PackId: "nexus-cat", StickerId: "wave", Version: 1, Name: "你好",
+		}
+		raw, err := proto.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		base, preview, repack, err := transport.ParseMessage(&transport.WSMessage{Type: typ, Payload: raw})
+		if err != nil || preview != "[表情] 你好" || base.GetClientId() != "cid" {
+			t.Fatalf("ParseMessage(%s): base=%v preview=%q err=%v", typ, base, preview, err)
+		}
+		base.FromUserId = 7
+		packed, err := repack()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got message.StickerMessage
+		m.Base.FromUserId = 7
+		if err := proto.Unmarshal(packed.Payload, &got); err != nil || !proto.Equal(m, &got) || packed.Type != typ {
+			t.Fatalf("invalid repacked sticker: %v, %v", &got, err)
+		}
+	}
+}
+
+func TestRejectInvalidSticker(t *testing.T) {
+	for _, m := range []*message.StickerMessage{
+		{},
+		{Base: &message.BaseMessage{}, PackId: "../cat", StickerId: "wave", Version: 1, Name: "你好"},
+		{Base: &message.BaseMessage{}, PackId: "cat", StickerId: "wave", Name: "你好"},
+	} {
+		raw, err := proto.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, _, err := transport.ParseMessage(&transport.WSMessage{Type: transport.MessageType_CHAT_STICKER, Payload: raw}); err == nil {
+			t.Fatalf("accepted invalid sticker: %v", m)
+		}
+	}
+}
+
 func TestParseForwardMessage(t *testing.T) {
 	for _, msgType := range []transport.MessageType{
 		transport.MessageType_CHAT_FORWARD,
