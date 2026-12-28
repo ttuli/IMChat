@@ -13,8 +13,10 @@ import (
 	"strings"
 	"time"
 
+	"IM2/internal/apps/File/api/internal/manager"
 	"IM2/internal/apps/File/api/svc"
 	"IM2/internal/apps/File/api/types"
+	"IM2/pkg/proto/message"
 	"IM2/pkg/proto/transport"
 	tokenmanager "IM2/pkg/tokenManager"
 	"IM2/pkg/xerr"
@@ -38,7 +40,7 @@ func NewGetPostSignatureLogic(ctx context.Context, svcCtx *svc.ServiceContext) *
 }
 
 func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq) (resp *types.GetPostSignatureResp, err error) {
-	// 直传仅允许单个文件名，并将对象键绑定到签名。stickers/ 下的资源仅由服务端写入。
+	// 直传仅允许单个文件名，对象键由服务端派生并绑定到签名。
 	if req.FileName == "" || strings.ContainsAny(req.FileName, "/\\") || req.FileName == "." || req.FileName == ".." {
 		return nil, xerr.New(transport.ErrorCode_ERR_INVALID_PARAMS, "文件名不合法")
 	}
@@ -46,6 +48,8 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 
 	var region, bucketName, dir, callbackUrl, product string
 	var IsExits bool
+	isSticker := req.FileType == int32(types.FileType_FileTypeSticker)
+	filename := req.FileName
 
 	switch req.FileType {
 	case int32(types.FileType_FileTypeAvatar), int32(types.FileType_FileTypeGroupAvatar), int32(types.FileType_FileTypeUserBackground):
@@ -56,14 +60,27 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 		product = l.svcCtx.Config.Oss.Avatar.Product
 
 		IsExits, err = l.svcCtx.AvatarOss.IsObjectExist(l.ctx, dir+req.FileName)
-	case int32(types.FileType_FileTypeChatImage):
+	case int32(types.FileType_FileTypeChatImage), int32(types.FileType_FileTypeSticker):
 		region = l.svcCtx.Config.Oss.ChatImage.Region
 		bucketName = l.svcCtx.Config.Oss.ChatImage.BucketName
 		dir = l.svcCtx.Config.Oss.ChatImage.Dir
 		callbackUrl = l.svcCtx.Config.Oss.ChatImage.CallbackURL
 		product = l.svcCtx.Config.Oss.ChatImage.Product
 
-		IsExits, err = l.svcCtx.ImageOss.IsObjectExist(l.ctx, dir+req.FileName)
+		if isSticker {
+			if !message.ValidCustomStickerID(req.FileName) {
+				return nil, xerr.New(transport.ErrorCode_ERR_INVALID_PARAMS, "表情 ID 无效")
+			}
+			filename = "original"
+			dir = strings.TrimSuffix(message.CustomStickerKey(req.FileName), filename)
+		}
+		IsExits, err = l.svcCtx.ImageOss.IsObjectExist(l.ctx, dir+filename)
+		if err == nil && IsExits && isSticker {
+			// OSS 写入完成但首次回调未成功时，也能在重试中恢复收藏。
+			if err = manager.RegisterSticker(l.ctx, l.svcCtx.Stickers, l.svcCtx.ImageOss, id, dir+filename); err != nil {
+				return nil, err
+			}
+		}
 	case int32(types.FileType_FileTypeChatFile):
 		region = l.svcCtx.Config.Oss.ChatFile.Region
 		bucketName = l.svcCtx.Config.Oss.ChatFile.BucketName
@@ -100,6 +117,9 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 	var callbackParam types.CallbackParam
 	callbackParam.CallbackUrl = callbackUrl
 	callbackParam.CallbackBody = fmt.Sprintf("file_name=${object}&size=${size}&mime_type=${mimeType}&height=${imageInfo.height}&width=${imageInfo.width}&id=%v&file_type=%v", id, req.FileType)
+	if isSticker {
+		callbackParam.CallbackBody = fmt.Sprintf("file_name=${object}&id=%v&file_type=%v", id, req.FileType)
+	}
 	callbackParam.CallbackBodyType = "application/x-www-form-urlencoded"
 	callback_str, err := json.Marshal(callbackParam)
 	if err != nil {
@@ -115,7 +135,7 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 		"expiration": expiration.Format("2006-01-02T15:04:05.000Z"),
 		"conditions": []any{
 			map[string]string{"bucket": bucketName},
-			map[string]string{"key": dir + req.FileName},
+			map[string]string{"key": dir + filename},
 			map[string]string{"x-oss-signature-version": "OSS4-HMAC-SHA256"},
 			map[string]string{"x-oss-credential": fmt.Sprintf("%v/%v/%v/%v/aliyun_v4_request", cred.AccessKeyID, date, region, product)},
 			map[string]string{"x-oss-date": utcTime.Format("20060102T150405Z")},
@@ -124,6 +144,11 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 		},
 	}
 
+	if isSticker {
+		policyMap["conditions"] = append(policyMap["conditions"].([]any),
+			[]any{"content-length-range", 1, message.CustomStickerMaxBytes},
+			map[string]string{"x-oss-forbid-overwrite": "true"})
+	}
 	// 将policy转换为 JSON 格式
 	policy, err := json.Marshal(policyMap)
 	if err != nil {

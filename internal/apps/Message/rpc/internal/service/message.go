@@ -69,7 +69,6 @@ func applyStickerPayload(dbMsg *model.Message, payload []byte) (map[string]strin
 	if sticker.Source == message.StickerSource_STICKER_SOURCE_CUSTOM {
 		dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_STICKER_SOURCE)] = int32(sticker.Source)
 		dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_STICKER_FILE_KEY)] = sticker.FileKey
-		dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_STICKER_THUMBNAIL_KEY)] = sticker.ThumbnailKey
 		dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_WIDTH)] = sticker.Width
 		dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_HEIGHT)] = sticker.Height
 	}

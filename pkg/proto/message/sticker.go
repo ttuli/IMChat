@@ -9,10 +9,9 @@ import (
 var stickerID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
 
 const (
-	CustomStickerMaxSide     = 2048
-	CustomStickerMaxBytes    = 4 << 20
-	CustomStickerPreviewSide = 160
-	CustomStickerPack        = "custom"
+	CustomStickerMaxSide  = 2048
+	CustomStickerMaxBytes = 4 << 20
+	CustomStickerPack     = "custom"
 )
 
 var customID = regexp.MustCompile("^[0-9a-f]{64}$")
@@ -21,12 +20,14 @@ func ValidCustomStickerID(id string) bool {
 	return customID.MatchString(id)
 }
 
+func CustomStickerKey(id string) string { return "stickers/" + id + "/original" }
+
 // 自定义贴纸的对象键完全由内容哈希确定，不接受客户端传来的任意文件地址。
 func CustomSticker(id string, width, height uint32) *StickerMessage {
 	return &StickerMessage{
 		Source: StickerSource_STICKER_SOURCE_CUSTOM, PackId: CustomStickerPack, StickerId: id,
 		Version: 1, Name: "自定义表情", Width: width, Height: height,
-		FileKey: "stickers/" + id + "/original", ThumbnailKey: "stickers/" + id + "/preview.png",
+		FileKey: CustomStickerKey(id),
 	}
 }
 
@@ -38,13 +39,13 @@ func (s *StickerMessage) Validate() error {
 	}
 	switch s.Source {
 	case StickerSource_STICKER_SOURCE_BUILTIN:
-		if s.FileKey != "" || s.ThumbnailKey != "" || s.Width != 0 || s.Height != 0 {
+		if s.FileKey != "" || s.Width != 0 || s.Height != 0 {
 			return errors.New("unexpected built-in sticker resource")
 		}
 	case StickerSource_STICKER_SOURCE_CUSTOM:
 		canonical := CustomSticker(s.StickerId, s.Width, s.Height)
 		if !ValidCustomStickerID(s.StickerId) || s.PackId != canonical.PackId || s.Version != canonical.Version ||
-			s.FileKey != canonical.FileKey || s.ThumbnailKey != canonical.ThumbnailKey ||
+			s.FileKey != canonical.FileKey ||
 			s.Width == 0 || s.Width > CustomStickerMaxSide || s.Height == 0 || s.Height > CustomStickerMaxSide {
 			return errors.New("invalid custom sticker resource")
 		}

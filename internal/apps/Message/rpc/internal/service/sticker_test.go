@@ -22,7 +22,7 @@ func TestCustomStickerHistory(t *testing.T) {
 	}
 	ext, err := applyStickerPayload(dbMsg, raw)
 	want := map[string]any{"2": "自定义表情", "10": uint32(73), "11": uint32(112), "60": "custom", "61": id, "62": uint32(1),
-		"63": int32(1), "64": s.FileKey, "65": s.ThumbnailKey}
+		"63": int32(1), "64": s.FileKey}
 	if err != nil || !reflect.DeepEqual(dbMsg.Extra, want) || dbMsg.Content != "[表情] 自定义表情" || ext["reply"] != "quoted" {
 		t.Fatalf("unexpected custom sticker history: %+v ext=%v err=%v", dbMsg, ext, err)
 	}
@@ -33,7 +33,6 @@ func TestCustomStickerHistory(t *testing.T) {
 		func(s *message.StickerMessage) { s.Height = 0 },
 		func(s *message.StickerMessage) { s.StickerId = "wrong" },
 		func(s *message.StickerMessage) { s.FileKey = "https://invalid.example/test" },
-		func(s *message.StickerMessage) { s.ThumbnailKey = "../other" },
 	} {
 		bad := proto.Clone(s).(*message.StickerMessage)
 		change(bad)
