@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"IM2/internal/apps/File/api/internal/manager"
 	"IM2/internal/apps/File/api/svc"
 	"IM2/internal/apps/File/api/types"
 	"IM2/pkg/proto/message"
@@ -77,7 +76,7 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 		IsExits, err = l.svcCtx.ImageOss.IsObjectExist(l.ctx, dir+filename)
 		if err == nil && IsExits && isSticker {
 			// OSS 写入完成但首次回调未成功时，也能在重试中恢复收藏。
-			if err = manager.RegisterSticker(l.ctx, l.svcCtx.Stickers, l.svcCtx.ImageOss, id, dir+filename); err != nil {
+			if err = l.svcCtx.ImageOss.RecoverSticker(l.ctx, l.svcCtx.Stickers, id, req.FileName); err != nil {
 				return nil, err
 			}
 		}
@@ -116,10 +115,12 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 	// 客户端一旦替换 callback blob 或篡改 callbackBody 中的 id 都会被 OSS 表单校验拒绝
 	var callbackParam types.CallbackParam
 	callbackParam.CallbackUrl = callbackUrl
-	callbackParam.CallbackBody = fmt.Sprintf("file_name=${object}&size=${size}&mime_type=${mimeType}&height=${imageInfo.height}&width=${imageInfo.width}&id=%v&file_type=%v", id, req.FileType)
+	mimeType := "${mimeType}"
 	if isSticker {
-		callbackParam.CallbackBody = fmt.Sprintf("file_name=${object}&id=%v&file_type=%v", id, req.FileType)
+		// 贴纸登记使用 OSS 识别出的图片格式，避免依赖上传端声明的 Content-Type。
+		mimeType = "image/${imageInfo.format}"
 	}
+	callbackParam.CallbackBody = fmt.Sprintf("file_name=${object}&size=${size}&mime_type=%s&height=${imageInfo.height}&width=${imageInfo.width}&id=%v&file_type=%v", mimeType, id, req.FileType)
 	callbackParam.CallbackBodyType = "application/x-www-form-urlencoded"
 	callback_str, err := json.Marshal(callbackParam)
 	if err != nil {

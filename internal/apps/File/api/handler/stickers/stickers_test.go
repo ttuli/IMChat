@@ -1,17 +1,13 @@
 package stickers
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
-	"fmt"
-	"image"
-	"image/color"
-	"image/gif"
-	"image/png"
+	"strings"
 	"testing"
 
-	"IM2/internal/apps/File/api/internal/manager"
+	"IM2/internal/apps/File/api/internal/logic/callback"
+	"IM2/internal/apps/File/api/svc"
+	"IM2/internal/apps/File/api/types"
 	"IM2/internal/apps/User/rpc/user"
 	"IM2/pkg/proto/message"
 	"IM2/pkg/proto/sticker"
@@ -25,49 +21,56 @@ func (f *fakeRPC) UpdateStickers(_ context.Context, req *user.UpdateStickersRequ
 	return &sticker.StickerLibrary{}, nil
 }
 
-type storedImage []byte
-
-func (data storedImage) ReadSticker(_ context.Context, _ string) ([]byte, error) { return data, nil }
-func key(data []byte) string                                                     { return message.CustomStickerKey(fmt.Sprintf("%x", sha256.Sum256(data))) }
-
-func TestRegisterUploadedSticker(t *testing.T) {
-	var b bytes.Buffer
-	img := image.NewPaletted(image.Rect(0, 0, 3, 5), color.Palette{color.White, color.Black})
-	if err := gif.EncodeAll(&b, &gif.GIF{Image: []*image.Paletted{img, img}, Delay: []int{1, 2}}); err != nil {
-		t.Fatal(err)
-	}
-	data := storedImage(b.Bytes())
-	rpc := &fakeRPC{}
-	if err := manager.RegisterSticker(context.Background(), rpc, data, 42, key(data)); err != nil {
-		t.Fatal(err)
-	}
-	if len(rpc.requests) != 1 {
-		t.Fatal("expected one save")
-	}
-	reg := rpc.requests[0]
-	if reg.UserId != 42 || reg.Command.Action != sticker.StickerAction_SAVE || reg.Command.StickerId != fmt.Sprintf("%x", sha256.Sum256(data)) ||
-		reg.Width != 3 || reg.Height != 5 || reg.Size != uint32(len(data)) || reg.Format != "gif" {
-		t.Fatalf("registration: %v", reg)
+func validCallback() *types.CallbackData {
+	return &types.CallbackData{
+		Id: 42, FileType: int32(types.FileType_FileTypeSticker), FileName: message.CustomStickerKey(strings.Repeat("a", 64)),
+		Size: 256, Width: 3, Height: 5, MimeType: "image/GIF",
 	}
 }
 
-func TestRejectInvalidUpload(t *testing.T) {
-	var large, small bytes.Buffer
-	if err := png.Encode(&large, image.NewRGBA(image.Rect(0, 0, message.CustomStickerMaxSide+1, 1))); err != nil {
-		t.Fatal(err)
-	}
-	if err := png.Encode(&small, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
-		t.Fatal(err)
-	}
-	rpc := &fakeRPC{}
-	for _, data := range []storedImage{nil, []byte("not image"), large.Bytes(), make([]byte, message.CustomStickerMaxBytes+1)} {
-		if err := manager.RegisterSticker(context.Background(), rpc, data, 42, key(data)); err == nil {
-			t.Fatal("invalid image accepted")
+func TestStickerCallbackWithoutOSSClient(t *testing.T) {
+	for mime, want := range map[string]string{"image/GIF": "gif", "image/JPG": "jpeg", "image/jpeg": "jpeg", "image/png": "png", "image/WebP": "webp"} {
+		rpc := &fakeRPC{}
+		// 不配置 ImageOss，正常回调只依赖元数据和 User RPC。
+		logic := callback.NewUploadCallbackLogic(context.Background(), &svc.ServiceContext{Stickers: rpc})
+		req := validCallback()
+		req.MimeType = mime
+		if err := logic.UploadCallback(req); err != nil {
+			t.Fatal(err)
+		}
+		if len(rpc.requests) != 1 {
+			t.Fatal("expected one save")
+		}
+		reg := rpc.requests[0]
+		if reg.UserId != 42 || reg.Command.Action != sticker.StickerAction_SAVE || reg.Command.StickerId != strings.Repeat("a", 64) ||
+			reg.Width != 3 || reg.Height != 5 || reg.Size != 256 || reg.Format != want {
+			t.Fatalf("registration for %s: %v", mime, reg)
 		}
 	}
-	for _, bad := range []string{key(large.Bytes()), "../other", key(small.Bytes()) + "/extra"} {
-		if err := manager.RegisterSticker(context.Background(), rpc, storedImage(small.Bytes()), 42, bad); err == nil {
-			t.Fatal("invalid key accepted")
+}
+
+func TestRejectInvalidStickerCallback(t *testing.T) {
+	rpc := &fakeRPC{}
+	logic := callback.NewUploadCallbackLogic(context.Background(), &svc.ServiceContext{Stickers: rpc})
+	for _, change := range []func(*types.CallbackData){
+		func(r *types.CallbackData) { r.Id = 0 },
+		func(r *types.CallbackData) { r.FileName = "../other" },
+		func(r *types.CallbackData) { r.FileName += "/extra" },
+		func(r *types.CallbackData) { r.FileName = message.CustomStickerKey("bad") },
+		func(r *types.CallbackData) { r.Width = -1 },
+		func(r *types.CallbackData) { r.Width = message.CustomStickerMaxSide + 1 },
+		func(r *types.CallbackData) { r.Height = 0 },
+		func(r *types.CallbackData) { r.Height = message.CustomStickerMaxSide + 1 },
+		func(r *types.CallbackData) { r.Size = 0 },
+		func(r *types.CallbackData) { r.Size = message.CustomStickerMaxBytes + 1 },
+		func(r *types.CallbackData) { r.Size = 1<<32 + 1 },
+		func(r *types.CallbackData) { r.MimeType = "image/svg+xml" },
+		func(r *types.CallbackData) { r.MimeType = "image/" },
+	} {
+		req := validCallback()
+		change(req)
+		if err := logic.UploadCallback(req); err == nil {
+			t.Fatalf("accepted %v", req)
 		}
 	}
 	if len(rpc.requests) > 0 {

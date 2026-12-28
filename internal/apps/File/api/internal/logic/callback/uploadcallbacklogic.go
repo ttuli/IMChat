@@ -54,7 +54,7 @@ func (l *UploadCallbackLogic) UploadCallback(req *types.CallbackData) error {
 	case types.FileType_FileTypeUserBackground:
 		// 用户背景图由前端调用 PUT /user/info 落库（兼容秒传 IsExits=true 跳过回调的场景）
 	case types.FileType_FileTypeSticker:
-		return manager.RegisterSticker(l.ctx, l.svcCtx.Stickers, l.svcCtx.ImageOss, req.Id, req.FileName)
+		return manager.RegisterSticker(l.ctx, l.svcCtx.Stickers, req)
 	case types.FileType_FileTypeChatImage:
 	case types.FileType_FileTypeChatFile:
 	}
