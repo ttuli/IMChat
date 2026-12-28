@@ -8,6 +8,7 @@ import (
 	"IM2/internal/apps/File/api/internal/manager"
 	"IM2/internal/apps/File/api/internal/releasefeed"
 	"IM2/internal/apps/User/rpc/client/user"
+	userpb "IM2/internal/apps/User/rpc/user"
 	"IM2/internal/interceptor"
 	tokenmanager "IM2/pkg/tokenManager"
 
@@ -21,6 +22,7 @@ const releaseFeedTTL = time.Minute
 type ServiceContext struct {
 	Config config.Config
 	user.User
+	Stickers userpb.StickerServiceClient
 	*tokenmanager.TokenManager
 
 	AvatarOss   *manager.OssManager
@@ -37,10 +39,11 @@ func NewServiceContext(c config.Config) *ServiceContext {
 	// 启动时异步预热首份 STS 凭证，避免首个文件签名/访问请求遭遇冷连接慢调用
 	stsProvider.WarmupAsync()
 
+	client := zrpc.MustNewClient(c.UserRpc, zrpc.WithUnaryClientInterceptor(interceptor.ClientErrorInterceptor))
 	return &ServiceContext{
-		Config: c,
-		User: user.NewUser(zrpc.MustNewClient(c.UserRpc,
-			zrpc.WithUnaryClientInterceptor(interceptor.ClientErrorInterceptor))),
+		Config:       c,
+		User:         user.NewUser(client),
+		Stickers:     userpb.NewStickerServiceClient(client.Conn()),
 		TokenManager: tokenmanager.NewTokenManager(c.TokenConfig),
 
 		AvatarOss:   manager.NewOssManager(c.Oss.Avatar),

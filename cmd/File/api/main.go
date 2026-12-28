@@ -17,6 +17,7 @@ import (
 
 	"IM2/internal/apps/File/api/config"
 	"IM2/internal/apps/File/api/handler"
+	"IM2/internal/apps/File/api/handler/stickers"
 	"IM2/internal/apps/File/api/svc"
 	configparser "IM2/pkg/configParser"
 	"IM2/pkg/logger"
@@ -30,7 +31,9 @@ var configPath = flag.String("f",
 	"the config file")
 
 func RegisterServices(c *config.Config, server *rest.Server) error {
-	handler.RegisterHandlers(server, svc.NewServiceContext(*c))
+	ctx := svc.NewServiceContext(*c)
+	handler.RegisterHandlers(server, ctx)
+	stickers.Register(server, ctx)
 	return nil
 }
 

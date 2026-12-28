@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"strings"
 	"time"
 
 	"IM2/internal/apps/File/api/svc"
@@ -37,11 +38,15 @@ func NewGetPostSignatureLogic(ctx context.Context, svcCtx *svc.ServiceContext) *
 }
 
 func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq) (resp *types.GetPostSignatureResp, err error) {
+	// 直传仅允许单个文件名，并将对象键绑定到签名。stickers/ 下的资源仅由服务端写入。
+	if req.FileName == "" || strings.ContainsAny(req.FileName, "/\\") || req.FileName == "." || req.FileName == ".." {
+		return nil, xerr.New(transport.ErrorCode_ERR_INVALID_PARAMS, "文件名不合法")
+	}
 	id := tokenmanager.ExtractIDFromCtx(l.ctx)
 
 	var region, bucketName, dir, callbackUrl, product string
 	var IsExits bool
-	
+
 	switch req.FileType {
 	case int32(types.FileType_FileTypeAvatar), int32(types.FileType_FileTypeGroupAvatar), int32(types.FileType_FileTypeUserBackground):
 		region = l.svcCtx.Config.Oss.Avatar.Region
@@ -50,7 +55,7 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 		callbackUrl = l.svcCtx.Config.Oss.Avatar.CallbackURL
 		product = l.svcCtx.Config.Oss.Avatar.Product
 
-		IsExits, err = l.svcCtx.AvatarOss.IsObjectExist(l.ctx, req.FileName)
+		IsExits, err = l.svcCtx.AvatarOss.IsObjectExist(l.ctx, dir+req.FileName)
 	case int32(types.FileType_FileTypeChatImage):
 		region = l.svcCtx.Config.Oss.ChatImage.Region
 		bucketName = l.svcCtx.Config.Oss.ChatImage.BucketName
@@ -58,7 +63,7 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 		callbackUrl = l.svcCtx.Config.Oss.ChatImage.CallbackURL
 		product = l.svcCtx.Config.Oss.ChatImage.Product
 
-		IsExits, err = l.svcCtx.ImageOss.IsObjectExist(l.ctx, req.FileName)
+		IsExits, err = l.svcCtx.ImageOss.IsObjectExist(l.ctx, dir+req.FileName)
 	case int32(types.FileType_FileTypeChatFile):
 		region = l.svcCtx.Config.Oss.ChatFile.Region
 		bucketName = l.svcCtx.Config.Oss.ChatFile.BucketName
@@ -66,7 +71,7 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 		callbackUrl = l.svcCtx.Config.Oss.ChatFile.CallbackURL
 		product = l.svcCtx.Config.Oss.ChatFile.Product
 
-		IsExits, err = l.svcCtx.FileOss.IsObjectExist(l.ctx, req.FileName)
+		IsExits, err = l.svcCtx.FileOss.IsObjectExist(l.ctx, dir+req.FileName)
 	default:
 		return nil, xerr.New(transport.ErrorCode_ERR_INVALID_PARAMS, "文件类型不合法")
 	}
@@ -110,6 +115,7 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 		"expiration": expiration.Format("2006-01-02T15:04:05.000Z"),
 		"conditions": []any{
 			map[string]string{"bucket": bucketName},
+			map[string]string{"key": dir + req.FileName},
 			map[string]string{"x-oss-signature-version": "OSS4-HMAC-SHA256"},
 			map[string]string{"x-oss-credential": fmt.Sprintf("%v/%v/%v/%v/aliyun_v4_request", cred.AccessKeyID, date, region, product)},
 			map[string]string{"x-oss-date": utcTime.Format("20060102T150405Z")},

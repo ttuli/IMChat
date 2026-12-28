@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package user;
+
+option go_package = "IM2/internal/apps/User/rpc/user";
+
+import "pkg/proto/sticker/sticker.proto";
+
+// 仅 File API 确认 OSS 写入后可传入资源元数据。
+message UpdateStickersRequest {
+  uint64 user_id = 1;
+  sticker.StickerRequest command = 2;
+  string format = 3;
+  uint32 size = 4;
+  uint32 width = 5;
+  uint32 height = 6;
+}
+
+service StickerService {
+  rpc UpdateStickers(UpdateStickersRequest) returns (sticker.StickerLibrary);
+}

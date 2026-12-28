@@ -66,6 +66,13 @@ func applyStickerPayload(dbMsg *model.Message, payload []byte) (map[string]strin
 	dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_STICKER_PACK_ID)] = sticker.PackId
 	dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_STICKER_ID)] = sticker.StickerId
 	dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_STICKER_VERSION)] = sticker.Version
+	if sticker.Source == message.StickerSource_STICKER_SOURCE_CUSTOM {
+		dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_STICKER_SOURCE)] = int32(sticker.Source)
+		dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_STICKER_FILE_KEY)] = sticker.FileKey
+		dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_STICKER_THUMBNAIL_KEY)] = sticker.ThumbnailKey
+		dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_WIDTH)] = sticker.Width
+		dbMsg.Extra[extraKey(message.MessageExtraKey_MESSAGE_EXTRA_KEY_HEIGHT)] = sticker.Height
+	}
 	return sticker.Base.Ext, nil
 }
 
@@ -444,7 +451,7 @@ func (s *MessageService) RecallMessage(ctx context.Context, userID uint64, msgID
 	// 6. 撤回事件作为统一通知消息发布到落库队列：由消费链路分配 msg_id/seq
 	// 持久化后按会话扇出，离线端也能按 seq 增量拉取感知撤回。
 	// 撤回状态已落库（步骤 5），通知发布失败不影响撤回结果，客户端可拉取对齐。
-	
+
 	notifyMsg, err := util.NewRecallNotifyMsg(userID, msg)
 	if err != nil {
 		logger.Errorf("Failed to build recall notify for msg %s: %v", msgID, err)

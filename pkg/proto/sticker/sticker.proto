@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package sticker;
+
+option go_package = "IM2/pkg/proto/sticker";
+
+import "pkg/proto/message/message.proto";
+
+enum StickerAction {
+  LIST = 0;
+  SAVE = 1;
+  REMOVE = 2;
+  MOVE = 3;
+}
+
+// 账号由登录态确定。移动只指定一个锚点，避免覆盖其他设备新增的收藏。
+message StickerRequest {
+  StickerAction action = 1;
+  string sticker_id = 2;
+  string before_id = 3; // 空表示移到末尾
+}
+
+message StickerUpload {
+  bytes image = 1;
+  bytes thumbnail = 2;
+}
+
+message StickerLibrary {
+  repeated message.StickerMessage stickers = 1;
+  bool upload_required = 2; // 按内容哈希收藏未命中，需要上传
+}

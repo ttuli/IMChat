@@ -39,7 +39,7 @@ func NewUserDAO(dbSource string, redisSource redis.RedisConf) *UserDAO {
 		panic(err)
 	}
 
-	if err := db.AutoMigrate(&model.UserInfo{}); err != nil {
+	if err := db.AutoMigrate(&model.UserInfo{}, &model.Sticker{}, &model.UserSticker{}); err != nil {
 		panic(err)
 	}
 

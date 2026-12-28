@@ -25,7 +25,9 @@ var configPath = flag.String("f",
 
 func RegisterServices(c *config.Config) (*zrpc.RpcServer, error) {
 	server := zrpc.MustNewServer(c.RpcServerConf, func(grpcServer *grpc.Server) {
-		user.RegisterUserServer(grpcServer, server.NewUserServer(svc.NewServiceContext(*c)))
+		ctx := svc.NewServiceContext(*c)
+		user.RegisterUserServer(grpcServer, server.NewUserServer(ctx))
+		user.RegisterStickerServiceServer(grpcServer, server.NewStickerServer(ctx))
 
 		if c.Mode == zservice.DevMode || c.Mode == zservice.TestMode {
 			reflection.Register(grpcServer)

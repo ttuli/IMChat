@@ -58,10 +58,13 @@ enum MessageExtraKey {
 
   MESSAGE_EXTRA_KEY_FORWARD_PAYLOAD = 50; // 合并转发快照载荷（JSON）
 
-  // 贴纸名称复用 NAME=2，资源地址由客户端清单解析。
+  // 贴纸名称和尺寸复用 NAME、WIDTH、HEIGHT。
   MESSAGE_EXTRA_KEY_STICKER_PACK_ID = 60;
   MESSAGE_EXTRA_KEY_STICKER_ID = 61;
   MESSAGE_EXTRA_KEY_STICKER_VERSION = 62;
+  MESSAGE_EXTRA_KEY_STICKER_SOURCE = 63;
+  MESSAGE_EXTRA_KEY_STICKER_FILE_KEY = 64;
+  MESSAGE_EXTRA_KEY_STICKER_THUMBNAIL_KEY = 65;
 }
 
 // 文本消息
@@ -79,13 +82,24 @@ message AtInfo {
   int32 length = 4;               // 长度
 }
 
-// 内置贴纸。名称供会话摘要、搜索和本地缺少资源时展示。
+enum StickerSource {
+  STICKER_SOURCE_BUILTIN = 0; // 已发送的内置贴纸默认使用本地清单
+  STICKER_SOURCE_CUSTOM = 1;
+  STICKER_SOURCE_STORE = 2;   // 预留
+}
+
+// 名称供会话摘要和搜索使用。自定义贴纸仅保存对象键，不保存临时签名。
 message StickerMessage {
   BaseMessage base = 1;
   string pack_id = 2;
   string sticker_id = 3;
   uint32 version = 4;
   string name = 5;
+  StickerSource source = 6;
+  string file_key = 7;
+  string thumbnail_key = 8;
+  uint32 width = 9;
+  uint32 height = 10;
 }
 
 // 图片消息
