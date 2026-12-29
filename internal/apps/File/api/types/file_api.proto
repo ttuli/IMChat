@@ -49,6 +49,8 @@ message CallbackData {
   string file_name = 6;
   // @gotags: form:"mime_type,optional" json:"mime_type,optional"
   string mime_type = 7;
+  // @gotags: form:"original_md5s,optional" json:"original_md5s,optional"
+  string original_md5s = 8;
 }
 
 message GetPostSignatureReq {
@@ -56,6 +58,8 @@ message GetPostSignatureReq {
   int32 file_type = 1;
   // @gotags: form:"file_name,optional" json:"file_name,optional"
   string file_name = 2;
+  // @gotags: form:"original_md5s,optional" json:"original_md5s,optional"
+  string original_md5s = 3; // 表情上传时使用逗号分隔的原图 MD5
 }
 
 message GetPostSignatureResp {

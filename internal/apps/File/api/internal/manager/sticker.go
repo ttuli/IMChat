@@ -37,15 +37,19 @@ func RegisterSticker(ctx context.Context, client user.StickerServiceClient, req 
 	default:
 		return xerr.New(transport.ErrorCode_ERR_INVALID_PARAMS, "表情格式无效")
 	}
-	_, err := client.UpdateStickers(ctx, &user.UpdateStickersRequest{
-		UserId: req.Id, Command: &sticker.StickerRequest{Action: sticker.StickerAction_SAVE, StickerId: id},
+	originals, err := sticker.ParseOriginals(req.OriginalMd5S)
+	if err != nil {
+		return err
+	}
+	_, err = client.UpdateStickers(ctx, &user.UpdateStickersRequest{
+		UserId: req.Id, Command: &sticker.StickerRequest{Action: sticker.StickerAction_SAVE, StickerId: id, OriginalMd5S: originals},
 		Width: uint32(req.Width), Height: uint32(req.Height), Format: format, Size: uint32(req.Size),
 	})
 	return err
 }
 
 // RecoverSticker 仅用于上传已完成、收藏登记未完成的重试。指定 image/info 使 OSS 只返回图片信息 JSON。
-func (o *OssManager) RecoverSticker(ctx context.Context, client user.StickerServiceClient, uid uint64, id string) error {
+func (o *OssManager) RecoverSticker(ctx context.Context, client user.StickerServiceClient, uid uint64, id, originalMD5s string) error {
 	if uid == 0 || !message.ValidCustomStickerID(id) {
 		return xerr.New(transport.ErrorCode_ERR_INVALID_PARAMS, "表情 ID 无效")
 	}
@@ -57,10 +61,10 @@ func (o *OssManager) RecoverSticker(ctx context.Context, client user.StickerServ
 		return xerr.Wrap(err, transport.ErrorCode_ERR_INTERNAL_SERVER, "获取表情元数据失败")
 	}
 	defer obj.Body.Close()
-	return registerStickerInfo(ctx, client, uid, key, obj.Body)
+	return registerStickerInfo(ctx, client, uid, key, originalMD5s, obj.Body)
 }
 
-func registerStickerInfo(ctx context.Context, client user.StickerServiceClient, uid uint64, key string, body io.Reader) error {
+func registerStickerInfo(ctx context.Context, client user.StickerServiceClient, uid uint64, key, originalMD5s string, body io.Reader) error {
 	type dimension struct {
 		Value int32 `json:"value,string"`
 	}
@@ -77,7 +81,7 @@ func registerStickerInfo(ctx context.Context, client user.StickerServiceClient, 
 		return xerr.Wrap(err, transport.ErrorCode_ERR_INTERNAL_SERVER, "解析表情元数据失败")
 	}
 	return RegisterSticker(ctx, client, &types.CallbackData{
-		Id: uid, FileName: key, Size: info.FileSize.Value, MimeType: "image/" + info.Format.Value,
+		Id: uid, FileName: key, OriginalMd5S: originalMD5s, Size: info.FileSize.Value, MimeType: "image/" + info.Format.Value,
 		Width: info.ImageWidth.Value, Height: info.ImageHeight.Value,
 	})
 }

@@ -16,6 +16,7 @@ import (
 	"IM2/internal/apps/File/api/svc"
 	"IM2/internal/apps/File/api/types"
 	"IM2/pkg/proto/message"
+	"IM2/pkg/proto/sticker"
 	"IM2/pkg/proto/transport"
 	tokenmanager "IM2/pkg/tokenManager"
 	"IM2/pkg/xerr"
@@ -49,6 +50,14 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 	var IsExits bool
 	isSticker := req.FileType == int32(types.FileType_FileTypeSticker)
 	filename := req.FileName
+	var originalMD5s string
+	if isSticker {
+		originals, err := sticker.ParseOriginals(req.OriginalMd5S)
+		if err != nil {
+			return nil, err
+		}
+		originalMD5s = strings.Join(originals, ",")
+	}
 
 	switch req.FileType {
 	case int32(types.FileType_FileTypeAvatar), int32(types.FileType_FileTypeGroupAvatar), int32(types.FileType_FileTypeUserBackground):
@@ -76,7 +85,7 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 		IsExits, err = l.svcCtx.ImageOss.IsObjectExist(l.ctx, dir+filename)
 		if err == nil && IsExits && isSticker {
 			// OSS 写入完成但首次回调未成功时，也能在重试中恢复收藏。
-			if err = l.svcCtx.ImageOss.RecoverSticker(l.ctx, l.svcCtx.Stickers, id, req.FileName); err != nil {
+			if err = l.svcCtx.ImageOss.RecoverSticker(l.ctx, l.svcCtx.Stickers, id, req.FileName, originalMD5s); err != nil {
 				return nil, err
 			}
 		}
@@ -121,6 +130,10 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 		mimeType = "image/${imageInfo.format}"
 	}
 	callbackParam.CallbackBody = fmt.Sprintf("file_name=${object}&size=${size}&mime_type=%s&height=${imageInfo.height}&width=${imageInfo.width}&id=%v&file_type=%v", mimeType, id, req.FileType)
+	if originalMD5s != "" {
+		// 原图索引和用户 ID 一起绑定到签名策略，客户端不能在提交表单时替换。
+		callbackParam.CallbackBody += "&original_md5s=" + originalMD5s
+	}
 	callbackParam.CallbackBodyType = "application/x-www-form-urlencoded"
 	callback_str, err := json.Marshal(callbackParam)
 	if err != nil {

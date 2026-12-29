@@ -11,6 +11,7 @@ enum StickerAction {
   SAVE = 1;
   REMOVE = 2;
   MOVE = 3;
+  LOOKUP = 4; // 批量查询原图是否已有资源，不改收藏
 }
 
 // 账号由登录态确定。移动只指定一个锚点，避免覆盖其他设备新增的收藏。
@@ -18,9 +19,11 @@ message StickerRequest {
   StickerAction action = 1;
   string sticker_id = 2;
   string before_id = 3; // 空表示移到末尾
+  repeated string original_md5s = 4; // LOOKUP 查询原图，SAVE 将同一上传文件对应的原图关联到资源
 }
 
 message StickerLibrary {
   repeated message.StickerMessage stickers = 1;
   bool upload_required = 2; // 按内容哈希收藏未命中，需要上传
+  map<string, string> originals = 3; // 原图 MD5 -> 表情 ID。正常同步只返回已收藏的资源
 }

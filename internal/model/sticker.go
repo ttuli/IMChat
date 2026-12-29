@@ -2,7 +2,7 @@ package model
 
 import "time"
 
-// Sticker 每个原图内容哈希对应一个不可变资源。原图与缩略图的对象键由 ID 派生。
+// Sticker 每份实际上传的文件以 SHA-256 唯一标识。
 type Sticker struct {
 	ID        string `gorm:"column:id;type:char(64);primaryKey"`
 	Format    string `gorm:"type:varchar(8);not null"`
@@ -13,6 +13,14 @@ type Sticker struct {
 }
 
 func (Sticker) TableName() string { return "sticker" }
+
+// StickerOriginal 不同的原图可以压成相同的表情，原图索引独立于用户收藏和压缩参数。
+type StickerOriginal struct {
+	OriginalMD5 string `gorm:"column:original_md5;type:char(32);primaryKey"`
+	StickerID   string `gorm:"column:sticker_id;type:char(64);not null;index"`
+}
+
+func (StickerOriginal) TableName() string { return "sticker_original" }
 
 // UserSticker 移除收藏只删除此关系。保留原资源供历史消息和转发使用。
 type UserSticker struct {

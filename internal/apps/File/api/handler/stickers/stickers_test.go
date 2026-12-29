@@ -49,11 +49,25 @@ func TestStickerCallbackWithoutOSSClient(t *testing.T) {
 	}
 }
 
+func TestOriginalMD5Callback(t *testing.T) {
+	rpc := &fakeRPC{}
+	logic := callback.NewUploadCallbackLogic(context.Background(), &svc.ServiceContext{Stickers: rpc})
+	req := validCallback()
+	req.OriginalMd5S = strings.Repeat("A", 32) + "," + strings.Repeat("b", 32)
+	if err := logic.UploadCallback(req); err != nil {
+		t.Fatal(err)
+	}
+	if got := rpc.requests[0].Command.OriginalMd5S; len(got) != 2 || got[0] != strings.Repeat("a", 32) {
+		t.Fatalf("unexpected original MD5s: %v", got)
+	}
+}
+
 func TestRejectInvalidStickerCallback(t *testing.T) {
 	rpc := &fakeRPC{}
 	logic := callback.NewUploadCallbackLogic(context.Background(), &svc.ServiceContext{Stickers: rpc})
 	for _, change := range []func(*types.CallbackData){
 		func(r *types.CallbackData) { r.Id = 0 },
+		func(r *types.CallbackData) { r.OriginalMd5S = "bad&file_type=1" },
 		func(r *types.CallbackData) { r.FileName = "../other" },
 		func(r *types.CallbackData) { r.FileName += "/extra" },
 		func(r *types.CallbackData) { r.FileName = message.CustomStickerKey("bad") },
