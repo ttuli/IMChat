@@ -17,6 +17,7 @@ import (
 
 	"IM2/internal/apps/File/api/config"
 	"IM2/internal/apps/File/api/handler"
+	"IM2/internal/apps/File/api/handler/fileupload"
 	"IM2/internal/apps/File/api/handler/stickers"
 	"IM2/internal/apps/File/api/svc"
 	configparser "IM2/pkg/configParser"
@@ -33,6 +34,7 @@ var configPath = flag.String("f",
 func RegisterServices(c *config.Config, server *rest.Server) error {
 	ctx := svc.NewServiceContext(*c)
 	handler.RegisterHandlers(server, ctx)
+	fileupload.RegisterBatch(server, ctx)
 	stickers.Register(server, ctx)
 	return nil
 }

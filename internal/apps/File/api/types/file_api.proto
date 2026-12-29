@@ -63,6 +63,22 @@ message GetPostSignatureResp {
   PolicyToken policy = 2;
 }
 
+// 同批聊天图片按内容哈希去重，响应通过 file_name 与请求对应。
+message GetBatchPostSignatureReq {
+  int32 file_type = 1;
+  repeated string file_names = 2;
+}
+
+message BatchPostSignatureItem {
+  string file_name = 1;
+  GetPostSignatureResp result = 2;
+  string error_message = 3;
+}
+
+message GetBatchPostSignatureResp {
+  repeated BatchPostSignatureItem items = 1;
+}
+
 message GetAccessUrlReq {
   // @gotags: form:"file_key,optional" json:"file_key,optional"
   string file_key = 1;
