@@ -124,6 +124,11 @@ func TestMediaPipeline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	w.allowed["*"] = true
+	if err := w.authorized(ctx, Record{Task: src}, b); err != nil {
+		t.Fatal("wildcard did not match live reference", err)
+	}
+	delete(w.allowed, "*")
 	receive()
 	if calls.Load() != 0 {
 		t.Fatal("unapproved data reached model")
@@ -178,6 +183,11 @@ func TestMediaPipeline(t *testing.T) {
 	if _, err = w.Batch(ctx, "forbidden", []string{"b"}); err == nil {
 		t.Fatal("session escaped")
 	}
+	w.allowed["*"] = true
+	if rows, err := w.Batch(ctx, "other", []string{"outside", "a", "old"}); err != nil || len(rows) != 1 || rows["outside"].Status != Completed {
+		t.Fatal("wildcard must still isolate batch reads", rows, err)
+	}
+	delete(w.allowed, "*")
 	_, err = s.messages.UpdateOne(ctx, bson.M{"messages.msg_id": "a"}, bson.M{"$set": bson.M{"messages.$.status": int(message.MessageStatus_MESSAGE_STATUS_RECALLED)}})
 	if err != nil {
 		t.Fatal(err)

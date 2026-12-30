@@ -9,8 +9,8 @@ type LlmProviderConfig struct {
 	BaseURL string // e.g. https://api.deepseek.com
 	ApiKey  string // Bearer token
 	Model   string
-	Prompt  string // 默认提示词
-	Timeout int    // 默认 60s
+	Prompt  string `json:",optional"`   // 空时使用内置回复提示词
+	Timeout int    `json:",default=30"` // 模型请求超时（秒）
 }
 
 type Config struct {

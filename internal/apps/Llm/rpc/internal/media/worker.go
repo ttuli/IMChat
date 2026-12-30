@@ -55,8 +55,9 @@ func setup(c config.Media) (*Worker, error) {
 		http: &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}}
 	for _, session := range c.Sessions {
-		if strings.TrimSpace(session) == "" || session == "*" {
-			return nil, errors.New("media: explicit session IDs required")
+		session = strings.TrimSpace(session)
+		if session == "" || session != "*" && strings.Contains(session, "*") {
+			return nil, errors.New("media: expected a session ID or *")
 		}
 		w.allowed[session] = true
 	}
@@ -236,7 +237,7 @@ func (w *Worker) model(kind string) string {
 
 func (w *Worker) process(ctx context.Context, r Record, b bucket) (Result, error) {
 	// The upload itself grants no authority to send data to a model. Require
-	// an existing non-recalled reference in an explicitly approved session.
+	// an existing non-recalled reference in an allowed session.
 	if err := w.authorized(ctx, r, b); err != nil {
 		return Result{}, err
 	}

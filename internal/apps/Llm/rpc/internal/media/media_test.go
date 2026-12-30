@@ -80,9 +80,21 @@ func TestConfig(t *testing.T) {
 	if _, err := root.objectKey(object); !errors.Is(err, errSkip) {
 		t.Fatal("root bucket accepted a subdirectory")
 	}
-	cfg.Media.Sessions = []string{"*"}
-	if _, err = setup(cfg.Media); err == nil {
-		t.Fatal("wildcard enabled")
+	if !w.allows("123") || w.allows("456") {
+		t.Fatal("explicit list ignored")
+	}
+	for _, ids := range [][]string{{"*"}, {"123", " * "}} {
+		cfg.Media.Sessions = ids
+		w, err = setup(cfg.Media)
+		if err != nil || !w.allows("456") || w.allows("") || w.allows(" ") || w.allows("*") {
+			t.Fatal("wildcard must allow concrete sessions only", err)
+		}
+	}
+	for _, bad := range []string{" ", "123*", "**"} {
+		cfg.Media.Sessions = []string{bad}
+		if _, err = setup(cfg.Media); err == nil {
+			t.Fatal("accepted invalid session", bad)
+		}
 	}
 }
 

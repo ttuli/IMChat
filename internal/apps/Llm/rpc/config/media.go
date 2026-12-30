@@ -1,7 +1,7 @@
 package config
 
-// Media is disabled with an empty Sessions list. Setting either provider
-// independently keeps the other modality out of the cloud.
+// Media.Sessions: [] disables recognition, ["*"] allows any real session,
+// otherwise only exact session IDs match. Providers can be enabled independently.
 type Media struct {
 	Sessions    []string `json:",optional"`
 	NatsURL     string   `json:",optional"`

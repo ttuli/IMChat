@@ -13,10 +13,12 @@ enum Role {
 message ChatMessage {
     Role role = 1;
     string content = 2;
+    string media_msg_id = 3; // optional, never a URL
 }
 
 message SuggestRequest {
     repeated ChatMessage history = 1;
+    string session_id = 2;
 }
 
 message SuggestResponse {

@@ -3,6 +3,7 @@ package media
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"IM2/internal/model"
 	"IM2/pkg/media"
@@ -45,15 +46,23 @@ func kindOf(t int16) string {
 	return ""
 }
 
+func (w *Worker) allows(session string) bool {
+	return strings.TrimSpace(session) != "" && !strings.Contains(session, "*") && (w.allowed["*"] || w.allowed[session])
+}
+
 func (w *Worker) authorized(ctx context.Context, r Record, b bucket) error {
-	sessions := make([]string, 0, len(w.allowed))
-	for id, allowed := range w.allowed {
-		if allowed {
-			sessions = append(sessions, id)
+	scope := bson.M{"$type": "string", "$regex": `^[^*\s]+$`}
+	if !w.allowed["*"] {
+		sessions := make([]string, 0, len(w.allowed))
+		for id, allowed := range w.allowed {
+			if allowed {
+				sessions = append(sessions, id)
+			}
 		}
-	}
-	if len(sessions) == 0 {
-		return errUnlinked
+		if len(sessions) == 0 {
+			return errUnlinked
+		}
+		scope = bson.M{"$in": sessions}
 	}
 	kinds := []transport.MessageType{transport.MessageType_CHAT_IMAGE, transport.MessageType_GROUP_IMAGE}
 	if r.Kind == media.Audio {
@@ -61,10 +70,17 @@ func (w *Worker) authorized(ctx context.Context, r Record, b bucket) error {
 	}
 	raw := "https://" + b.BucketName + ".oss-" + b.Region + ".aliyuncs.com/" + r.Key
 	// Match all fields on one element, not unrelated messages in the same bucket.
-	filter := bson.M{"session_id": bson.M{"$in": sessions}, "messages": bson.M{"$elemMatch": bson.M{
-		"session_id": bson.M{"$in": sessions}, "media_url": raw, "msg_type": bson.M{"$in": kinds},
-		"status": bson.M{"$ne": int(message.MessageStatus_MESSAGE_STATUS_RECALLED)},
-	}}}
+	filter := bson.M{
+		"session_id": scope, "messages.media_url": raw,
+		"$expr": bson.M{"$anyElementTrue": bson.A{bson.M{"$map": bson.M{
+			"input": "$messages", "as": "m", "in": bson.M{"$and": bson.A{
+				bson.M{"$eq": bson.A{"$$m.session_id", "$session_id"}},
+				bson.M{"$eq": bson.A{"$$m.media_url", raw}},
+				bson.M{"$in": bson.A{"$$m.msg_type", kinds}},
+				bson.M{"$ne": bson.A{"$$m.status", int(message.MessageStatus_MESSAGE_STATUS_RECALLED)}},
+			}},
+		}}}},
+	}
 	err := w.db.messages.FindOne(ctx, filter, options.FindOne().SetProjection(bson.M{"_id": 1})).Err()
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return errUnlinked
@@ -104,7 +120,7 @@ type Entry struct {
 // Batch resolves stored messages after the caller verifies membership.
 // Only approved sessions and non-recalled messages can expose a result.
 func (w *Worker) Batch(ctx context.Context, session string, ids []string) (map[string]Entry, error) {
-	if len(ids) == 0 || len(ids) > 100 || !w.allowed[session] {
+	if len(ids) == 0 || len(ids) > 100 || !w.allows(session) {
 		return nil, errors.New("invalid media scope")
 	}
 	messages, err := w.db.sources(ctx, session, ids)
