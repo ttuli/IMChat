@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"strings"
@@ -13,6 +11,7 @@ import (
 	"time"
 
 	"IM2/internal/apps/Llm/rpc/config"
+	"IM2/internal/apps/Llm/rpc/internal/bailian"
 	"IM2/pkg/logger"
 	"IM2/pkg/media"
 	natsutil "IM2/pkg/nats"
@@ -42,17 +41,16 @@ func setup(c config.Media) (*Worker, error) {
 	if c.Workers < 0 || c.Workers > 8 || c.NatsURL == "" || c.MongoURI == "" || c.VisionModel == "" && c.SpeechModel == "" {
 		return nil, errors.New("media: configure NatsURL, MongoURI, 1-8 workers and at least one model")
 	}
-	endpoint, err := url.Parse(c.Endpoint)
-	if err != nil || endpoint.Scheme != "https" || endpoint.Hostname() == "" || endpoint.User != nil || endpoint.RawQuery != "" || !strings.HasSuffix(endpoint.Path, "/chat/completions") {
-		return nil, errors.New("media: invalid HTTPS chat completions endpoint")
+	client, err := bailian.New(c.Endpoint)
+	if err != nil {
+		return nil, err
 	}
-	id, secret, apiKey := os.Getenv("MEDIA_OSS_ACCESS_KEY_ID"), os.Getenv("MEDIA_OSS_ACCESS_KEY_SECRET"), os.Getenv("MEDIA_BAILIAN_API_KEY")
-	if id == "" || secret == "" || apiKey == "" {
-		return nil, errors.New("media: missing read-only OSS credentials or Bailian API key")
+	id, secret := os.Getenv("MEDIA_OSS_ACCESS_KEY_ID"), os.Getenv("MEDIA_OSS_ACCESS_KEY_SECRET")
+	if id == "" || secret == "" {
+		return nil, errors.New("media: missing read-only OSS credentials")
 	}
 	w := &Worker{allowed: map[string]bool{}, buckets: map[string]bucket{}, cloud: &cloud{
-		endpoint: c.Endpoint, vision: c.VisionModel, speech: c.SpeechModel, key: apiKey,
-		http: &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		client: client, vision: c.VisionModel, speech: c.SpeechModel,
 	}}
 	for _, session := range c.Sessions {
 		session = strings.TrimSpace(session)

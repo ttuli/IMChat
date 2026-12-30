@@ -96,7 +96,7 @@ func buildHistory(history []*llm.Message, entries map[string]svc.MediaEntry) []s
 		runes := []rune(content)
 		n := min(remaining, 1000, len(runes))
 		remaining -= n
-		out = append(out, service.Message{Role: service.Role(m.Role), Content: string(runes[:n])})
+		out = append(out, service.Message{Role: m.Role, Content: string(runes[:n])})
 	}
 	slices.Reverse(out)
 	return out

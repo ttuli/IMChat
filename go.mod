@@ -18,7 +18,6 @@ require (
 	github.com/nacos-group/nacos-sdk-go v1.1.6
 	github.com/nats-io/nats.go v1.48.0
 	github.com/redis/go-redis/v9 v9.21.0
-	github.com/volcengine/volcengine-go-sdk v1.2.20
 	github.com/zeromicro/go-zero v1.10.3
 	go.etcd.io/etcd/client/v3 v3.5.21
 	go.mongodb.org/mongo-driver v1.17.9
@@ -90,7 +89,6 @@ require (
 	github.com/spf13/pflag v1.0.10 // indirect
 	github.com/titanous/json5 v1.0.0 // indirect
 	github.com/tjfoc/gmsm v1.4.1 // indirect
-	github.com/volcengine/volc-sdk-golang v1.0.23 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
 	github.com/xdg-go/pbkdf2 v1.0.0 // indirect
 	github.com/xdg-go/scram v1.2.0 // indirect

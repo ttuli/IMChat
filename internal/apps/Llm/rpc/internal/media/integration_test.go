@@ -64,7 +64,7 @@ func TestMediaPipeline(t *testing.T) {
 	defer stub.Close()
 	b := testBucket()
 	b.client = oss.NewClient(oss.LoadDefaultConfig().WithEndpoint(stub.URL).WithUsePathStyle(true).WithRegion(b.Region).WithCredentialsProvider(credentials.NewStaticCredentialsProvider("test", "test")))
-	w := Worker{db: s, cloud: &cloud{http: stub.Client(), endpoint: stub.URL, vision: "test"}, allowed: map[string]bool{"s": true}, buckets: map[string]bucket{media.Image: b}}
+	w := Worker{db: s, cloud: &cloud{client: testClient(t, stub.Config.Handler), vision: "test"}, allowed: map[string]bool{"s": true}, buckets: map[string]bucket{media.Image: b}}
 	nc, err := nats.Connect(endpoint)
 	if err != nil {
 		t.Fatal(err)

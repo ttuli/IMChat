@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
@@ -17,7 +16,9 @@ import (
 	"testing"
 	"time"
 
+	"IM2/internal/apps/Llm/internal/bailiantest"
 	"IM2/internal/apps/Llm/rpc/config"
+	"IM2/internal/apps/Llm/rpc/internal/bailian"
 	"IM2/pkg/media"
 	"github.com/aliyun/alibabacloud-oss-go-sdk-v2/oss"
 	"github.com/aliyun/alibabacloud-oss-go-sdk-v2/oss/credentials"
@@ -98,16 +99,24 @@ func TestConfig(t *testing.T) {
 	}
 }
 
+func testClient(t *testing.T, handler http.Handler) *bailian.Client {
+	t.Helper()
+	client, err := bailian.New(bailiantest.Endpoint(t, handler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return client
+}
+
 func TestVision(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	client := testClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		if !strings.Contains(string(body), "image_url") || r.Header.Get("Authorization") != "Bearer dummy" {
 			t.Error("request")
 		}
 		fmt.Fprint(w, `{"choices":[{"message":{"content":"{\"description\":\"票据\",\"ocr_text\":\"12:00\"}"}}]}`)
 	}))
-	defer server.Close()
-	c := cloud{http: server.Client(), endpoint: server.URL, key: "dummy", vision: "qwen3.5-flash"}
+	c := cloud{client: client, vision: "qwen3.5-flash"}
 	r, err := c.image(context.Background(), object)
 	if err != nil || r.OCR != "12:00" || r.Description != "票据" {
 		t.Fatal(err, r)
@@ -122,7 +131,7 @@ func TestVoiceMessage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	client := testClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Model    string
 			Messages []struct {
@@ -141,8 +150,7 @@ func TestVoiceMessage(t *testing.T) {
 		}
 		fmt.Fprint(w, `{"choices":[{"message":{"content":"测试转写"}}]}`)
 	}))
-	defer server.Close()
-	c := cloud{http: server.Client(), endpoint: server.URL, speech: "qwen3-asr-flash"}
+	c := cloud{client: client, speech: "qwen3-asr-flash"}
 	r, err := c.audio(context.Background(), sample)
 	if err != nil || r.Transcript != "测试转写" {
 		t.Fatal(r, err)
@@ -154,7 +162,7 @@ func TestVoiceMessage(t *testing.T) {
 
 func TestImageSigning(t *testing.T) {
 	b := testBucket()
-	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	client := testClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Messages []struct {
 				Content []struct {
@@ -172,11 +180,10 @@ func TestImageSigning(t *testing.T) {
 		}
 		fmt.Fprint(w, `{"choices":[{"message":{"content":"{\"description\":\"ok\"}"}}]}`)
 	}))
-	defer stub.Close()
 	b.client = oss.NewClient(oss.LoadDefaultConfig().WithRegion(b.Region).WithCredentialsProvider(credentials.NewStaticCredentialsProvider("test", "test")))
 	key, _ := b.objectKey(object)
 	a := asset{bucket: b, key: key, kind: media.Image, version: "v1"}
-	_, err := a.recognize(context.Background(), &cloud{endpoint: stub.URL, http: stub.Client()})
+	_, err := a.recognize(context.Background(), &cloud{client: client})
 	if err != nil {
 		t.Fatal(err)
 	}

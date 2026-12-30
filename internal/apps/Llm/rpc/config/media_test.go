@@ -1,9 +1,27 @@
 package config
 
 import (
-	"github.com/zeromicro/go-zero/core/conf"
 	"testing"
+
+	"github.com/zeromicro/go-zero/core/conf"
 )
+
+func TestSuggestionConfig(t *testing.T) {
+	const base = "Name: llm.rpc\nListenOn: 0.0.0.0:10004\nMedia:\n  Endpoint: https://example.org/chat/completions\nLlm:\n  SuggestLlmProvider:\n"
+	for _, tc := range []struct{ body, want string }{
+		{"    BailianModel: qwen-flash\n", "qwen-flash"},
+		{"    Model: doubao-old\n    BaseURL: https://example.invalid\n    ApiKey: obsolete\n", ""},
+	} {
+		var cfg Config
+		if err := conf.LoadFromYamlBytes([]byte(base+tc.body), &cfg); err != nil {
+			t.Fatal(err)
+		}
+		c := cfg.Llm.SuggestLlmProvider
+		if c == nil || c.BailianModel != tc.want || c.Timeout != 30 {
+			t.Fatal("invalid suggestion configuration")
+		}
+	}
+}
 
 func TestMediaOnlyAndLegacy(t *testing.T) {
 	const base = "Name: llm.rpc\nListenOn: 0.0.0.0:10004\n"
@@ -16,8 +34,8 @@ func TestMediaOnlyAndLegacy(t *testing.T) {
 		if err := conf.LoadFromYamlBytes([]byte(base+body), &cfg); err != nil {
 			t.Fatal(err)
 		}
-		if cfg.Media.SpeechModel == "" && cfg.Llm.SuggestLlmProvider.Model == "" {
-			t.Fatal("no model loaded")
+		if (cfg.Media.SpeechModel == "") != (cfg.Llm.SuggestLlmProvider != nil) {
+			t.Fatal("expected exactly one configured feature")
 		}
 	}
 }
