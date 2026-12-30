@@ -8,6 +8,8 @@ import (
 	"IM2/internal/apps/Llm/rpc/svc"
 
 	"github.com/zeromicro/go-zero/core/logx"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type SuggestionsLogic struct {
@@ -25,6 +27,9 @@ func NewSuggestionsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Sugge
 }
 
 func (l *SuggestionsLogic) Suggestions(in *llm.SuggestionReq) (*llm.SuggestionResp, error) {
+	if l.svcCtx.LlmService == nil {
+		return nil, status.Error(codes.Unavailable, "suggestion provider is disabled")
+	}
 	messages := make([]service.Message, 0, len(in.History))
 	for _, m := range in.History {
 		messages = append(messages, service.Message{

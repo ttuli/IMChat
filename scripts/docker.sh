@@ -69,7 +69,7 @@ export REGISTRY TAG
 
 # 可构建的服务列表（与 docker-bake.hcl 中的 target 一一对应）
 SERVICES=(
-    idgen-rpc user-rpc auth-rpc group-rpc message-rpc
+    idgen-rpc user-rpc auth-rpc group-rpc message-rpc llm-rpc
     user-api auth-api group-api message-api file-api
     websocket
 )

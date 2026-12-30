@@ -13,7 +13,6 @@ package main
 import (
 	"flag"
 	"log"
-	"os"
 
 	"IM2/internal/apps/File/api/config"
 	"IM2/internal/apps/File/api/handler"
@@ -31,8 +30,7 @@ var configPath = flag.String("f",
 	configparser.DefaultConfigPath("File/api"),
 	"the config file")
 
-func RegisterServices(c *config.Config, server *rest.Server) error {
-	ctx := svc.NewServiceContext(*c)
+func registerServices(ctx *svc.ServiceContext, server *rest.Server) error {
 	handler.RegisterHandlers(server, ctx)
 	fileupload.RegisterBatch(server, ctx)
 	stickers.Register(server, ctx)
@@ -41,14 +39,20 @@ func RegisterServices(c *config.Config, server *rest.Server) error {
 
 func main() {
 	flag.Parse()
-	os.Setenv("OSS_ACCESS_KEY_ID", os.Getenv("ALIBABA_CLOUD_ACCESS_KEY_ID"))
-	os.Setenv("OSS_ACCESS_KEY_SECRET",os.Getenv("ALIBABA_CLOUD_ACCESS_KEY_SECRET"))
+	var ctx *svc.ServiceContext
 	runner := service.NewServiceRunner(
-		service.NewRestService(RegisterServices,
+		service.NewRestService(func(c *config.Config, server *rest.Server) error {
+			ctx = svc.NewServiceContext(*c)
+			return registerServices(ctx, server)
+		},
 			func(c *config.Config) *rest.RestConf { return &c.RestConf },
 		),
 		*configPath,
 		service.WithName("File API Service"),
+		service.WithHooks(&service.LifecycleHooks{
+			BeforeStart: func() error { return ctx.StartMedia() },
+			AfterStop:   func() error { return ctx.StopMedia() },
+		}),
 		service.WithLogger("/var/log/im/file.api.log", logger.LoggerEnvDev),
 	)
 

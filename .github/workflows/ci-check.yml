@@ -41,6 +41,7 @@ jobs:
           go build -o /dev/null ./cmd/Group/rpc
           go build -o /dev/null ./cmd/Message/api
           go build -o /dev/null ./cmd/Message/rpc
+          go build -o /dev/null ./cmd/Llm/rpc
           go build -o /dev/null ./cmd/Idgen/rpc
           go build -o /dev/null ./cmd/File/api
           go build -o /dev/null ./cmd/websocket

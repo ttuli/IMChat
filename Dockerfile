@@ -21,6 +21,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     go build -ldflags="-s -w" -o /out/user-rpc    ./cmd/User/rpc    && \
     go build -ldflags="-s -w" -o /out/auth-rpc    ./cmd/Auth/rpc    && \
     go build -ldflags="-s -w" -o /out/group-rpc   ./cmd/Group/rpc   && \
+    go build -ldflags="-s -w" -o /out/llm-rpc     ./cmd/Llm/rpc     && \
     go build -ldflags="-s -w" -o /out/message-rpc ./cmd/Message/rpc && \
     go build -ldflags="-s -w" -o /out/user-api    ./cmd/User/api    && \
     go build -ldflags="-s -w" -o /out/auth-api    ./cmd/Auth/api    && \
@@ -35,6 +36,8 @@ WORKDIR /app
 # SERVICE: 服务名(=二进制名)；ETC_DIR: 配置目录（相对仓库根），均由 bake 传入
 ARG SERVICE
 ARG ETC_DIR
+# 语音消息由 WebM/Opus 转成 16 kHz 单声道 WAV。
+RUN if [ "$SERVICE" = llm-rpc ]; then apk add --no-cache ffmpeg; fi
 COPY --from=builder /out/${SERVICE} /app/server
 COPY --from=builder /app/${ETC_DIR} /app/etc
 

@@ -1,6 +1,7 @@
 package svc
 
 import (
+	"os"
 	"strings"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 const releaseFeedTTL = time.Minute
 
 type ServiceContext struct {
+	Media  *manager.MediaPublisher
 	Config config.Config
 	user.User
 	Stickers userpb.StickerServiceClient
@@ -34,7 +36,28 @@ type ServiceContext struct {
 	ReleaseFeed *releasefeed.ReleaseFeed
 }
 
+func (s *ServiceContext) StartMedia() error {
+	p, err := manager.StartMedia(s.Config.Media)
+	if err != nil {
+		return err
+	}
+	s.Media = p
+	return nil
+}
+func (s *ServiceContext) StopMedia() error { return s.Media.Close() }
+
+// ServiceRunner loads .env before constructing the service context. Bind the
+// credentials here so the OSS client and STS warmup see the same pair.
+func bindOSSCredentials() {
+	id, secret := os.Getenv("ALIBABA_CLOUD_ACCESS_KEY_ID"), os.Getenv("ALIBABA_CLOUD_ACCESS_KEY_SECRET")
+	if id != "" && secret != "" {
+		os.Setenv("OSS_ACCESS_KEY_ID", id)
+		os.Setenv("OSS_ACCESS_KEY_SECRET", secret)
+	}
+}
+
 func NewServiceContext(c config.Config) *ServiceContext {
+	bindOSSCredentials()
 	stsProvider := manager.NewSTSCredentialProviderFromEnv()
 	// 启动时异步预热首份 STS 凭证，避免首个文件签名/访问请求遭遇冷连接慢调用
 	stsProvider.WarmupAsync()

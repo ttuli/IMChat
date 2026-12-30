@@ -30,6 +30,7 @@ target "service" {
       { name = "user-rpc", etc = "internal/apps/User/rpc/etc" },
       { name = "auth-rpc", etc = "internal/apps/Auth/rpc/etc" },
       { name = "group-rpc", etc = "internal/apps/Group/rpc/etc" },
+      { name = "llm-rpc", etc = "internal/apps/Llm/rpc/etc" },
       { name = "message-rpc", etc = "internal/apps/Message/rpc/etc" },
       { name = "user-api", etc = "internal/apps/User/api/etc" },
       { name = "auth-api", etc = "internal/apps/Auth/api/etc" },

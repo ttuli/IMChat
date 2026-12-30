@@ -36,7 +36,7 @@ func (l *GetAccessUrlLogic) GetAccessUrlLogic(req *types.GetAccessUrlReq) (*type
 		region = l.svcCtx.Config.Oss.ChatImage.Region
 		bucketName = l.svcCtx.Config.Oss.ChatImage.BucketName
 		product = l.svcCtx.Config.Oss.ChatImage.Product
-	case types.FileType_FileTypeChatFile:
+	case types.FileType_FileTypeChatFile, types.FileType_FileTypeChatAudio:
 		region = l.svcCtx.Config.Oss.ChatFile.Region
 		bucketName = l.svcCtx.Config.Oss.ChatFile.BucketName
 		product = l.svcCtx.Config.Oss.ChatFile.Product

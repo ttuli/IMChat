@@ -82,21 +82,21 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 			filename = "original"
 			dir = strings.TrimSuffix(message.CustomStickerKey(req.FileName), filename)
 		}
-		IsExits, err = l.svcCtx.ImageOss.IsObjectExist(l.ctx, dir+filename)
+		IsExits, err = l.svcCtx.Media.Probe(l.ctx, l.svcCtx.ImageOss, types.FileType(req.FileType), dir+filename, false)
 		if err == nil && IsExits && isSticker {
 			// OSS 写入完成但首次回调未成功时，也能在重试中恢复收藏。
 			if err = l.svcCtx.ImageOss.RecoverSticker(l.ctx, l.svcCtx.Stickers, id, req.FileName, originalMD5s); err != nil {
 				return nil, err
 			}
 		}
-	case int32(types.FileType_FileTypeChatFile):
+	case int32(types.FileType_FileTypeChatFile), int32(types.FileType_FileTypeChatAudio):
 		region = l.svcCtx.Config.Oss.ChatFile.Region
 		bucketName = l.svcCtx.Config.Oss.ChatFile.BucketName
 		dir = l.svcCtx.Config.Oss.ChatFile.Dir
 		callbackUrl = l.svcCtx.Config.Oss.ChatFile.CallbackURL
 		product = l.svcCtx.Config.Oss.ChatFile.Product
 
-		IsExits, err = l.svcCtx.FileOss.IsObjectExist(l.ctx, dir+req.FileName)
+		IsExits, err = l.svcCtx.Media.Probe(l.ctx, l.svcCtx.FileOss, types.FileType(req.FileType), dir+req.FileName, false)
 	default:
 		return nil, xerr.New(transport.ErrorCode_ERR_INVALID_PARAMS, "文件类型不合法")
 	}
@@ -135,7 +135,7 @@ func (l *GetPostSignatureLogic) GetPostSignature(req *types.GetPostSignatureReq)
 		callbackParam.CallbackBody += "&original_md5s=" + originalMD5s
 	}
 	callbackParam.CallbackBodyType = "application/x-www-form-urlencoded"
-	callback_str, err := json.Marshal(callbackParam)
+	callback_str, err := json.Marshal(&callbackParam)
 	if err != nil {
 		return nil, xerr.Wrap(err, transport.ErrorCode_ERR_INTERNAL_SERVER, "获取签名失败")
 	}

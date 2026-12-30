@@ -36,7 +36,13 @@ type ReleaseConf struct {
 	SignExpireSeconds int `json:",optional"`
 }
 
+type Media struct {
+	Enabled bool   `json:",optional"`
+	NatsURL string `json:",optional"`
+}
+
 type Config struct {
+	Media Media `json:",optional"`
 	rest.RestConf
 	UserRpc     zrpc.RpcClientConf
 	TokenConfig tokenmanager.TokenConfig

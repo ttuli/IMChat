@@ -23,25 +23,30 @@ var configPath = flag.String("f",
 	configparser.DefaultConfigPath("Llm/rpc"),
 	"the config file")
 
-func RegisterServices(c *config.Config) (*zrpc.RpcServer, error) {
-	rpcServer := zrpc.MustNewServer(c.RpcServerConf, func(grpcServer *grpc.Server) {
-		llm.RegisterLlmServer(grpcServer, server.NewLlmServer(svc.NewServiceContext(*c)))
-
-		if c.Mode == zservice.DevMode || c.Mode == zservice.TestMode {
-			reflection.Register(grpcServer)
-		}
-	})
-	return rpcServer, nil
-}
-
 func main() {
 	flag.Parse()
+	var services *svc.ServiceContext
+	registerServices := func(c *config.Config) (*zrpc.RpcServer, error) {
+		services = svc.NewServiceContext(*c)
+		rpcServer := zrpc.MustNewServer(c.RpcServerConf, func(grpcServer *grpc.Server) {
+			llm.RegisterLlmServer(grpcServer, server.NewLlmServer(services))
+
+			if c.Mode == zservice.DevMode || c.Mode == zservice.TestMode {
+				reflection.Register(grpcServer)
+			}
+		})
+		return rpcServer, nil
+	}
 
 	runner := service.NewServiceRunner(
-		service.NewRpcService(RegisterServices,
+		service.NewRpcService(registerServices,
 			service.WithUnaryInterceptors(interceptor.ServerErrorInterceptor)),
 		*configPath,
 		service.WithName("Llm RPC Service"),
+		service.WithHooks(&service.LifecycleHooks{
+			BeforeStart: func() error { return services.StartMedia() },
+			BeforeStop:  func() error { return services.StopMedia() },
+		}),
 		service.WithLogger("/var/log/im/llm.rpc.log", logger.LoggerEnvDev),
 	)
 

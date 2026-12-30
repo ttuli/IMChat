@@ -3,6 +3,7 @@ package callback
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"IM2/internal/apps/File/api/internal/manager"
 	"IM2/internal/apps/File/api/svc"
@@ -55,8 +56,17 @@ func (l *UploadCallbackLogic) UploadCallback(req *types.CallbackData) error {
 		// 用户背景图由前端调用 PUT /user/info 落库（兼容秒传 IsExits=true 跳过回调的场景）
 	case types.FileType_FileTypeSticker:
 		return manager.RegisterSticker(l.ctx, l.svcCtx.Stickers, req)
-	case types.FileType_FileTypeChatImage:
-	case types.FileType_FileTypeChatFile:
+	case types.FileType_FileTypeChatImage, types.FileType_FileTypeChatAudio:
+		client := l.svcCtx.ImageOss
+		if types.FileType(req.FileType) == types.FileType_FileTypeChatAudio {
+			client = l.svcCtx.FileOss
+		}
+		// 回调响应影响客户端上传，投递失败只记日志，后续秒传仍会尝试投递。
+		ctx, cancel := context.WithTimeout(l.ctx, time.Second)
+		defer cancel()
+		if _, err := l.svcCtx.Media.Probe(ctx, client, types.FileType(req.FileType), req.FileName, true); err != nil {
+			l.Error("file media: callback metadata lookup failed")
+		}
 	}
 
 	return nil

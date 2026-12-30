@@ -106,6 +106,7 @@ enum FileType {
   FileTypeGroupAvatar    = 3;
   FileTypeUserBackground = 4;
   FileTypeSticker        = 5; // 贴纸原图直传，OSS 回调登记收藏
+  FileTypeChatAudio      = 6; // 聊天语音，复用 ChatFile 存储目录
 }
 
 enum GetMethod {
