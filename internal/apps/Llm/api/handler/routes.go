@@ -15,6 +15,11 @@ import (
 
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 	server.Use(middleware.WithJwtAuth(serverCtx.TokenManager))
+	server.AddRoute(rest.Route{
+		Method:  http.MethodPost,
+		Path:    "/ai/forward/summary",
+		Handler: llm.ForwardSummaryHandler(serverCtx),
+	}, rest.WithSSE())
 	server.AddRoutes(
 		[]rest.Route{
 			{

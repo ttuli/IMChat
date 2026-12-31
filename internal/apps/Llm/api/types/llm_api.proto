@@ -24,3 +24,9 @@ message SuggestRequest {
 message SuggestResponse {
     repeated string reply = 1;
 }
+
+message ForwardSummaryRequest {
+    string session_id = 1;
+    string msg_id = 2;
+    int64 seq = 3 [jstype = JS_STRING];
+}

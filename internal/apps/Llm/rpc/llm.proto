@@ -27,8 +27,22 @@ message SuggestionResp {
   repeated string reply = 1;
 }
 
+message ForwardSummaryReq {
+  repeated ForwardTurn turns = 1;
+}
+
+message ForwardTurn {
+  string speaker = 1;
+  string text = 2;
+}
+
+message SummaryChunk {
+  string text = 1;
+}
+
 // ========== 服务定义 ==========
 
 service Llm {
   rpc Suggestions(SuggestionReq) returns (SuggestionResp);
+  rpc ForwardSummary(ForwardSummaryReq) returns (stream SummaryChunk);
 }

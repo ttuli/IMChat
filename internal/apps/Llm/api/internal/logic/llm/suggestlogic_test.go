@@ -30,7 +30,10 @@ func (groups) GetGroupMemberIDs(context.Context, *group.GetGroupMemberIDsReq, ..
 	return &group.GetGroupMemberIDsResp{Members: []*group.GroupMember{{GroupId: 99, UserId: 1}}}, nil
 }
 
-type recordingRPC struct{ in *llm.SuggestionReq }
+type recordingRPC struct {
+	llm.LlmClient
+	in *llm.SuggestionReq
+}
 
 func (r *recordingRPC) Suggestions(_ context.Context, in *llm.SuggestionReq, _ ...grpc.CallOption) (*llm.SuggestionResp, error) {
 	r.in = in
@@ -55,11 +58,11 @@ func TestVerifiedMediaScope(t *testing.T) {
 		if _, err := l.Suggest(req); err != nil || (r.in.SessionId == "123") != tc.verified || len(r.in.History) != 2 {
 			t.Fatal(tc, err, r.in)
 		}
-		if l.canReadMedia("*") || l.canReadMedia("456") {
+		if canReadSession(ctx, c, "*") || canReadSession(ctx, c, "456") {
 			t.Fatal("invalid scope")
 		}
 		c.MessageRpc = nil
-		if l.canReadMedia("123") {
+		if canReadSession(ctx, c, "123") {
 			t.Fatal("missing verifier")
 		}
 	}

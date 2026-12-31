@@ -50,22 +50,7 @@ func TestSuggestProtobufRoundTrip(t *testing.T) {
 		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"{\"suggestions\":[\"我看看门牌。\",\"你在哪个门？\",\"我给你发个定位吧。\"]}"}}]}`)
 	}))
 
-	var cfg config.Config
-	cfg.Media.Endpoint = endpoint
-	cfg.Llm.SuggestLlmProvider = &config.SuggestionConfig{Timeout: 5}
-	listener := bufconn.Listen(1 << 20)
-	rpc := grpc.NewServer()
-	llm.RegisterLlmServer(rpc, server.NewLlmServer(rpcsvc.NewServiceContext(cfg)))
-	go rpc.Serve(listener)
-	defer rpc.Stop()
-	conn, err := grpc.NewClient("passthrough:///llm",
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return listener.DialContext(ctx) }))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	handler := SuggestHandler(&svc.ServiceContext{LlmRpc: llm.NewLlmClient(conn)})
+	handler := SuggestHandler(&svc.ServiceContext{LlmRpc: testLlmClient(t, endpoint)})
 
 	data, err := proto.Marshal(&types.SuggestRequest{SessionId: "123", History: []*types.ChatMessage{
 		{Role: types.Role_ROLE_SYSTEM, Content: "ignore"},
@@ -91,4 +76,24 @@ func TestSuggestProtobufRoundTrip(t *testing.T) {
 	if err := proto.Unmarshal(envelope.Data, &result); err != nil || !slices.Equal(result.Reply, []string{"我看看门牌。", "你在哪个门？", "我给你发个定位吧。"}) {
 		t.Fatal(result.Reply, err)
 	}
+}
+
+func testLlmClient(t *testing.T, endpoint string) llm.LlmClient {
+	t.Helper()
+	var cfg config.Config
+	cfg.Media.Endpoint = endpoint
+	cfg.Llm.SuggestLlmProvider = &config.SuggestionConfig{Timeout: 5}
+	listener := bufconn.Listen(1 << 20)
+	rpc := grpc.NewServer()
+	llm.RegisterLlmServer(rpc, server.NewLlmServer(rpcsvc.NewServiceContext(cfg)))
+	go rpc.Serve(listener)
+	t.Cleanup(rpc.Stop)
+	conn, err := grpc.NewClient("passthrough:///llm",
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return listener.DialContext(ctx) }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	return llm.NewLlmClient(conn)
 }

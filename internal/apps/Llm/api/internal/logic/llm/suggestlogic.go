@@ -42,14 +42,14 @@ func (l *SuggestLogic) Suggest(req *types.SuggestRequest) (resp *types.SuggestRe
 		if msg == nil || (msg.Role != types.Role_ROLE_ME && msg.Role != types.Role_ROLE_OTHER) {
 			continue
 		}
-		m := &llm.Message{Role: llmType.Role(msg.Role), Content: msg.Content}
+		m := &llmType.Message{Role: llmType.Role(msg.Role), Content: msg.Content}
 		if msg.MediaMsgId != "" && len(msg.MediaMsgId) <= 128 {
 			m.MediaMsgId = msg.MediaMsgId
 			hasMedia = true
 		}
 		in.History = append(in.History, m)
 	}
-	if hasMedia && l.canReadMedia(req.SessionId) {
+	if hasMedia && canReadSession(l.ctx, l.svcCtx, req.SessionId) {
 		in.SessionId = req.SessionId
 	}
 	res, err := l.svcCtx.LlmRpc.Suggestions(l.ctx, in)
@@ -64,29 +64,29 @@ func (l *SuggestLogic) Suggest(req *types.SuggestRequest) (resp *types.SuggestRe
 
 // Never trust a client-supplied session key or a wildcard as proof of membership.
 // Without a verified session the RPC can only use the submitted text.
-func (l *SuggestLogic) canReadMedia(session string) bool {
-	uid := tokenmanager.ExtractIDFromCtx(l.ctx)
-	if uid == 0 || session == "" || len(session) > 128 || strings.Contains(session, "*") || l.svcCtx.MessageRpc == nil {
+func canReadSession(ctx context.Context, s *svc.ServiceContext, session string) bool {
+	uid := tokenmanager.ExtractIDFromCtx(ctx)
+	if uid == 0 || session == "" || len(session) > 128 || strings.Contains(session, "*") || s.MessageRpc == nil {
 		return false
 	}
-	ctx, cancel := context.WithTimeout(l.ctx, 2*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	res, err := l.svcCtx.MessageRpc.GetSession(ctx, &messagerpc.GetSessionReq{SessionId: session})
-	s := res.GetSession()
-	if err != nil || s.GetSessionId() != session {
+	res, err := s.MessageRpc.GetSession(ctx, &messagerpc.GetSessionReq{SessionId: session})
+	sessionInfo := res.GetSession()
+	if err != nil || sessionInfo.GetSessionId() != session {
 		return false
 	}
-	switch s.Type {
+	switch sessionInfo.Type {
 	case int32(model.SessionTypeSingle):
-		a, b, ok := strings.Cut(s.SessionKey, "_")
+		a, b, ok := strings.Cut(sessionInfo.SessionKey, "_")
 		me := strconv.FormatUint(uid, 10)
 		return ok && a != "" && b != "" && !strings.Contains(b, "_") && (a == me || b == me)
 	case int32(model.SessionTypeGroup):
-		gid, err := strconv.ParseUint(s.SessionKey, 10, 64)
-		if err != nil || gid == 0 || l.svcCtx.GroupRpc == nil {
+		gid, err := strconv.ParseUint(sessionInfo.SessionKey, 10, 64)
+		if err != nil || gid == 0 || s.GroupRpc == nil {
 			return false
 		}
-		members, err := l.svcCtx.GroupRpc.GetGroupMemberIDs(ctx, &grouprpc.GetGroupMemberIDsReq{GroupId: gid})
+		members, err := s.GroupRpc.GetGroupMemberIDs(ctx, &grouprpc.GetGroupMemberIDsReq{GroupId: gid})
 		if err != nil {
 			return false
 		}
