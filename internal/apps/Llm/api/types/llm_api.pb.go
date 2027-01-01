@@ -374,6 +374,110 @@ func (x *PolishResponse) GetParts() []string {
 	return nil
 }
 
+type GroupNoticeSource struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MsgId         string                 `protobuf:"bytes,1,opt,name=msg_id,json=msgId,proto3" json:"msg_id,omitempty"`
+	Seq           int64                  `protobuf:"varint,2,opt,name=seq,proto3" json:"seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GroupNoticeSource) Reset() {
+	*x = GroupNoticeSource{}
+	mi := &file_internal_apps_Llm_api_types_llm_api_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroupNoticeSource) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroupNoticeSource) ProtoMessage() {}
+
+func (x *GroupNoticeSource) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_apps_Llm_api_types_llm_api_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GroupNoticeSource.ProtoReflect.Descriptor instead.
+func (*GroupNoticeSource) Descriptor() ([]byte, []int) {
+	return file_internal_apps_Llm_api_types_llm_api_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GroupNoticeSource) GetMsgId() string {
+	if x != nil {
+		return x.MsgId
+	}
+	return ""
+}
+
+func (x *GroupNoticeSource) GetSeq() int64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+type GroupNoticeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Messages      []*GroupNoticeSource   `protobuf:"bytes,2,rep,name=messages,proto3" json:"messages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GroupNoticeRequest) Reset() {
+	*x = GroupNoticeRequest{}
+	mi := &file_internal_apps_Llm_api_types_llm_api_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroupNoticeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroupNoticeRequest) ProtoMessage() {}
+
+func (x *GroupNoticeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_apps_Llm_api_types_llm_api_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GroupNoticeRequest.ProtoReflect.Descriptor instead.
+func (*GroupNoticeRequest) Descriptor() ([]byte, []int) {
+	return file_internal_apps_Llm_api_types_llm_api_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GroupNoticeRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *GroupNoticeRequest) GetMessages() []*GroupNoticeSource {
+	if x != nil {
+		return x.Messages
+	}
+	return nil
+}
+
 var File_internal_apps_Llm_api_types_llm_api_proto protoreflect.FileDescriptor
 
 var file_internal_apps_Llm_api_types_llm_api_proto_rawDesc = string([]byte{
@@ -407,11 +511,23 @@ var file_internal_apps_Llm_api_types_llm_api_proto_rawDesc = string([]byte{
 	0x73, 0x18, 0x01, 0x20, 0x03, 0x28, 0x09, 0x52, 0x05, 0x70, 0x61, 0x72, 0x74, 0x73, 0x22, 0x26,
 	0x0a, 0x0e, 0x50, 0x6f, 0x6c, 0x69, 0x73, 0x68, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65,
 	0x12, 0x14, 0x0a, 0x05, 0x70, 0x61, 0x72, 0x74, 0x73, 0x18, 0x01, 0x20, 0x03, 0x28, 0x09, 0x52,
-	0x05, 0x70, 0x61, 0x72, 0x74, 0x73, 0x2a, 0x34, 0x0a, 0x04, 0x52, 0x6f, 0x6c, 0x65, 0x12, 0x0b,
-	0x0a, 0x07, 0x52, 0x4f, 0x4c, 0x45, 0x5f, 0x4d, 0x45, 0x10, 0x00, 0x12, 0x0e, 0x0a, 0x0a, 0x52,
-	0x4f, 0x4c, 0x45, 0x5f, 0x4f, 0x54, 0x48, 0x45, 0x52, 0x10, 0x01, 0x12, 0x0f, 0x0a, 0x0b, 0x52,
-	0x4f, 0x4c, 0x45, 0x5f, 0x53, 0x59, 0x53, 0x54, 0x45, 0x4d, 0x10, 0x02, 0x42, 0x0a, 0x5a, 0x08,
-	0x2e, 0x2f, 0x3b, 0x74, 0x79, 0x70, 0x65, 0x73, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x33,
+	0x05, 0x70, 0x61, 0x72, 0x74, 0x73, 0x22, 0x40, 0x0a, 0x11, 0x47, 0x72, 0x6f, 0x75, 0x70, 0x4e,
+	0x6f, 0x74, 0x69, 0x63, 0x65, 0x53, 0x6f, 0x75, 0x72, 0x63, 0x65, 0x12, 0x15, 0x0a, 0x06, 0x6d,
+	0x73, 0x67, 0x5f, 0x69, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x05, 0x6d, 0x73, 0x67,
+	0x49, 0x64, 0x12, 0x14, 0x0a, 0x03, 0x73, 0x65, 0x71, 0x18, 0x02, 0x20, 0x01, 0x28, 0x03, 0x42,
+	0x02, 0x30, 0x01, 0x52, 0x03, 0x73, 0x65, 0x71, 0x22, 0x6d, 0x0a, 0x12, 0x47, 0x72, 0x6f, 0x75,
+	0x70, 0x4e, 0x6f, 0x74, 0x69, 0x63, 0x65, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x12, 0x1d,
+	0x0a, 0x0a, 0x73, 0x65, 0x73, 0x73, 0x69, 0x6f, 0x6e, 0x5f, 0x69, 0x64, 0x18, 0x01, 0x20, 0x01,
+	0x28, 0x09, 0x52, 0x09, 0x73, 0x65, 0x73, 0x73, 0x69, 0x6f, 0x6e, 0x49, 0x64, 0x12, 0x38, 0x0a,
+	0x08, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x73, 0x18, 0x02, 0x20, 0x03, 0x28, 0x0b, 0x32,
+	0x1c, 0x2e, 0x74, 0x79, 0x70, 0x65, 0x73, 0x2e, 0x6c, 0x6c, 0x6d, 0x2e, 0x47, 0x72, 0x6f, 0x75,
+	0x70, 0x4e, 0x6f, 0x74, 0x69, 0x63, 0x65, 0x53, 0x6f, 0x75, 0x72, 0x63, 0x65, 0x52, 0x08, 0x6d,
+	0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x73, 0x2a, 0x34, 0x0a, 0x04, 0x52, 0x6f, 0x6c, 0x65, 0x12,
+	0x0b, 0x0a, 0x07, 0x52, 0x4f, 0x4c, 0x45, 0x5f, 0x4d, 0x45, 0x10, 0x00, 0x12, 0x0e, 0x0a, 0x0a,
+	0x52, 0x4f, 0x4c, 0x45, 0x5f, 0x4f, 0x54, 0x48, 0x45, 0x52, 0x10, 0x01, 0x12, 0x0f, 0x0a, 0x0b,
+	0x52, 0x4f, 0x4c, 0x45, 0x5f, 0x53, 0x59, 0x53, 0x54, 0x45, 0x4d, 0x10, 0x02, 0x42, 0x0a, 0x5a,
+	0x08, 0x2e, 0x2f, 0x3b, 0x74, 0x79, 0x70, 0x65, 0x73, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f,
+	0x33,
 })
 
 var (
@@ -427,7 +543,7 @@ func file_internal_apps_Llm_api_types_llm_api_proto_rawDescGZIP() []byte {
 }
 
 var file_internal_apps_Llm_api_types_llm_api_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_internal_apps_Llm_api_types_llm_api_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_internal_apps_Llm_api_types_llm_api_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_internal_apps_Llm_api_types_llm_api_proto_goTypes = []any{
 	(Role)(0),                     // 0: types.llm.Role
 	(*ChatMessage)(nil),           // 1: types.llm.ChatMessage
@@ -436,15 +552,18 @@ var file_internal_apps_Llm_api_types_llm_api_proto_goTypes = []any{
 	(*ForwardSummaryRequest)(nil), // 4: types.llm.ForwardSummaryRequest
 	(*PolishRequest)(nil),         // 5: types.llm.PolishRequest
 	(*PolishResponse)(nil),        // 6: types.llm.PolishResponse
+	(*GroupNoticeSource)(nil),     // 7: types.llm.GroupNoticeSource
+	(*GroupNoticeRequest)(nil),    // 8: types.llm.GroupNoticeRequest
 }
 var file_internal_apps_Llm_api_types_llm_api_proto_depIdxs = []int32{
 	0, // 0: types.llm.ChatMessage.role:type_name -> types.llm.Role
 	1, // 1: types.llm.SuggestRequest.history:type_name -> types.llm.ChatMessage
-	2, // [2:2] is the sub-list for method output_type
-	2, // [2:2] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	7, // 2: types.llm.GroupNoticeRequest.messages:type_name -> types.llm.GroupNoticeSource
+	3, // [3:3] is the sub-list for method output_type
+	3, // [3:3] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_internal_apps_Llm_api_types_llm_api_proto_init() }
@@ -458,7 +577,7 @@ func file_internal_apps_Llm_api_types_llm_api_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_internal_apps_Llm_api_types_llm_api_proto_rawDesc), len(file_internal_apps_Llm_api_types_llm_api_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   6,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

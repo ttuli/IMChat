@@ -27,12 +27,13 @@ const (
 // SeqUpdate 代表一条完整的会话状态更新事件。
 // seq 由 Lamport 分配器在消息服务本地生成，SeqSyncer 负责异步批量刷
 // MySQL actual_seq 及 Redis session:info 快照。
-// 聚合时同一 conversationID 只保留 seq 最大的那条（视为最新状态，Lamport uint64 直接比较）。
+// 聚合时独立保留最新的同步序号和最后一条可见消息的摘要。
 type SeqUpdate struct {
 	SessionID   string
 	SessionKey  string // 业务主键（群号或单聊双方 ID 拼接），随快照缓存供读路径直接命中
 	SessionType int
 	Seq         uint64 // 写入 MySQL actual_seq 和 Redis 快照
+	KeepPreview bool   // 静默群资料事件只推进同步进度，不改写摘要和发送者
 	LastContent string
 	LastSender  uint64
 	UpdateTime  int64
@@ -62,12 +63,18 @@ type GroupMemberSource func(ctx context.Context, groupID uint64) ([]uint64, erro
 // seq 是 uint64，超出 Lua number（double，53 bit）的精确整数范围，故用
 // 字符串比较：先比长度再比字典序（等长十进制字符串的字典序即数值序）。
 // KEYS[1] = session:info:{convID}
-// ARGV = seq, last_content, last_sender, update_time, session_key, type, expire_seconds, session_id
+// ARGV = seq, last_content, last_sender, update_time, session_key, type, expire_seconds, session_id, keep_preview
 const snapshotUpdateScript = `
 local cur = redis.call('HGET', KEYS[1], 'actual_seq')
 local new = ARGV[1]
 if (not cur) or (#cur < #new) or (#cur == #new and cur < new) then
-	redis.call('HSET', KEYS[1], 'actual_seq', ARGV[1], 'last_content', ARGV[2], 'last_sender', ARGV[3], 'update_time', ARGV[4])
+	if ARGV[9] == '1' then
+		-- 冷缓存没有上一条预览，保持未命中，由读路径回源 MySQL。
+		if not cur then return 0 end
+		redis.call('HSET', KEYS[1], 'actual_seq', ARGV[1], 'update_time', ARGV[4])
+	else
+		redis.call('HSET', KEYS[1], 'actual_seq', ARGV[1], 'last_content', ARGV[2], 'last_sender', ARGV[3], 'update_time', ARGV[4])
+	end
 end
 redis.call('HSET', KEYS[1], 'session_key', ARGV[5], 'type', ARGV[6], 'session_id', ARGV[8])
 redis.call('EXPIRE', KEYS[1], ARGV[7])
@@ -137,6 +144,33 @@ func (s *SeqSyncer) Stop() {
 	<-s.doneCh
 }
 
+// mergeSeqUpdates 分别取最后一条可见消息和最后一次静默变更，兼容同批次乱序到达。
+func mergeSeqUpdates(pending []SeqUpdate) map[string]SeqUpdate {
+	latest := make(map[string]SeqUpdate, len(pending))
+	var silent map[string]SeqUpdate
+	for _, u := range pending {
+		dest := latest
+		if u.KeepPreview {
+			if silent == nil {
+				silent = make(map[string]SeqUpdate)
+			}
+			dest = silent
+		}
+		if u.Seq > dest[u.SessionID].Seq {
+			dest[u.SessionID] = u
+		}
+	}
+	for id, update := range silent {
+		if visible, ok := latest[id]; !ok {
+			latest[id] = update
+		} else if update.Seq > visible.Seq {
+			visible.Seq, visible.UpdateTime = update.Seq, update.UpdateTime
+			latest[id] = visible
+		}
+	}
+	return latest
+}
+
 // run 是后台 goroutine，实现双触发刷盘逻辑
 func (s *SeqSyncer) run() {
 	defer close(s.doneCh)
@@ -149,13 +183,7 @@ func (s *SeqSyncer) run() {
 		if len(pending) == 0 {
 			return
 		}
-		// 聚合：同一 conversationID 只保留 seq 最大的那条（含 lastContent 等完整信息）
-		latest := make(map[string]SeqUpdate, len(pending))
-		for _, u := range pending {
-			if u.Seq > latest[u.SessionID].Seq {
-				latest[u.SessionID] = u
-			}
-		}
+		latest := mergeSeqUpdates(pending)
 		pending = pending[:0]
 		s.batchFlush(latest)
 	}
@@ -259,15 +287,21 @@ func (s *SeqSyncer) batchFlush(latest map[string]SeqUpdate) {
 		// 才覆盖，保证多实例批量刷盘 / 同步直写并发时旧批次不能回退新状态。
 		// 注意赋值顺序：MySQL 按 SET 从左到右求值，actual_seq 必须放在最后更新，
 		// 否则前面字段的比较条件会读到已被覆盖的新值。
+		updates := clause.Set{}
+		if !u.KeepPreview {
+			updates = append(updates,
+				clause.Assignment{Column: clause.Column{Name: "last_content"}, Value: gorm.Expr("IF(VALUES(actual_seq) > actual_seq, VALUES(last_content), last_content)")},
+				clause.Assignment{Column: clause.Column{Name: "last_sender"}, Value: gorm.Expr("IF(VALUES(actual_seq) > actual_seq, VALUES(last_sender), last_sender)")},
+			)
+		}
+		updates = append(updates,
+			clause.Assignment{Column: clause.Column{Name: "update_time"}, Value: gorm.Expr("IF(VALUES(actual_seq) > actual_seq, VALUES(update_time), update_time)")},
+			clause.Assignment{Column: clause.Column{Name: "actual_seq"}, Value: gorm.Expr("GREATEST(actual_seq, VALUES(actual_seq))")},
+		)
 		res := s.db.WithContext(ctx).
 			Clauses(clause.OnConflict{
-				Columns: []clause.Column{{Name: "session_id"}},
-				DoUpdates: clause.Set{
-					{Column: clause.Column{Name: "last_content"}, Value: gorm.Expr("IF(VALUES(actual_seq) > actual_seq, VALUES(last_content), last_content)")},
-					{Column: clause.Column{Name: "last_sender"}, Value: gorm.Expr("IF(VALUES(actual_seq) > actual_seq, VALUES(last_sender), last_sender)")},
-					{Column: clause.Column{Name: "update_time"}, Value: gorm.Expr("IF(VALUES(actual_seq) > actual_seq, VALUES(update_time), update_time)")},
-					{Column: clause.Column{Name: "actual_seq"}, Value: gorm.Expr("GREATEST(actual_seq, VALUES(actual_seq))")},
-				},
+				Columns:   []clause.Column{{Name: "session_id"}},
+				DoUpdates: updates,
 			}).
 			Create(&model.Session{
 				SessionID:   convID,
@@ -328,6 +362,7 @@ func (s *SeqSyncer) batchFlush(latest map[string]SeqUpdate) {
 				strconv.Itoa(int(convType)),
 				int(sessionInfoExpire.Seconds()),
 				u.SessionID,
+				u.KeepPreview,
 			)
 		}
 		for uid, convs := range userTimelines {

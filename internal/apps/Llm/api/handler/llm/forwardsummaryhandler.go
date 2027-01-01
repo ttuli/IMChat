@@ -12,13 +12,26 @@ import (
 	"IM2/internal/apps/Llm/api/internal/logic/llm"
 	"IM2/internal/apps/Llm/api/svc"
 	"IM2/internal/apps/Llm/api/types"
+	rpc "IM2/internal/apps/Llm/rpc/llm"
 	"IM2/pkg/resultx"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 )
 
 func ForwardSummaryHandler(s *svc.ServiceContext) http.HandlerFunc {
+	return summaryHandler(s, func() *types.ForwardSummaryRequest { return &types.ForwardSummaryRequest{} }, llm.ForwardSummary)
+}
+
+func GroupNoticeHandler(s *svc.ServiceContext) http.HandlerFunc {
+	return summaryHandler(s, func() *types.GroupNoticeRequest { return &types.GroupNoticeRequest{} }, llm.GroupNotice)
+}
+
+func summaryHandler[T proto.Message](s *svc.ServiceContext, create func() T, start func(context.Context, *svc.ServiceContext, T) (rpc.Llm_ForwardSummaryClient, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var req types.ForwardSummaryRequest
-		if err := resultx.ParseProto(r, &req); err != nil {
+		req := create()
+		if err := resultx.ParseProto(r, req); err != nil {
 			http.Error(w, "invalid request", http.StatusBadRequest)
 			return
 		}
@@ -37,9 +50,11 @@ func ForwardSummaryHandler(s *svc.ServiceContext) http.HandlerFunc {
 			}
 			return rc.Flush()
 		}
-		stream, err := llm.ForwardSummary(ctx, s, &req)
+		stream, err := start(ctx, s, req)
 		if err != nil {
-			if errors.Is(err, llm.ErrNoText) {
+			if errors.Is(err, llm.ErrNoticeLimit) {
+				_ = send("error", "limit")
+			} else if errors.Is(err, llm.ErrNoText) {
 				_ = send("error", "empty")
 			} else {
 				_ = send("error", "unavailable")
@@ -50,6 +65,10 @@ func ForwardSummaryHandler(s *svc.ServiceContext) http.HandlerFunc {
 			chunk, err := stream.Recv()
 			if err == io.EOF {
 				_ = send("done", "")
+				return
+			}
+			if status.Code(err) == codes.FailedPrecondition {
+				_ = send("error", "media")
 				return
 			}
 			if err != nil {

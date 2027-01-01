@@ -123,31 +123,29 @@ func (s *GroupService) UpdateGroup(ctx context.Context, groupID, operatorID uint
 		return xerr.New(transport.ErrorCode_ERR_FORBIDDEN, "只有群主和管理员可以修改群信息")
 	}
 
-	// 2. 查询群组
-	group, err := s.svcCtx.GroupDAO.FindByID(ctx, groupID)
+	before, after, err := s.svcCtx.GroupDAO.UpdateGroup(ctx, groupID, func(group *model.Group) {
+		if name != "" {
+			group.Name = name
+		}
+		if avatar != "" {
+			group.Avatar = avatar
+		}
+		group.Notice = notice
+		if joinType != 0 {
+			group.JoinType = int(joinType)
+		}
+	})
 	if err == gorm.ErrRecordNotFound {
 		return xerr.New(transport.ErrorCode_ERR_NOT_FOUND, "群组不存在")
 	}
 	if err != nil {
 		return xerr.Wrap(err, transport.ErrorCode_ERR_DATABASE, "更新群组失败")
 	}
-
-	// 3. 更新字段
-	if name != "" {
-		group.Name = name
-	}
-	if avatar != "" {
-		group.Avatar = avatar
-	}
-	group.Notice = notice
-	if joinType != 0 {
-		group.JoinType = int(joinType)
-	}
-	if err := s.svcCtx.GroupDAO.UpdateGroup(ctx, group); err != nil {
-		return xerr.Wrap(err, transport.ErrorCode_ERR_DATABASE, "更新群组失败")
+	if before == after {
+		return nil
 	}
 
-	wsMsg := util.NewGroupOperationMsg(message.GroupOperationType_GROUP_OP_UPDATE_INFO, groupID, []uint64{}, operatorID, group)
+	wsMsg := util.NewGroupInfoUpdateMsg(operatorID, &before, &after)
 	s.publishGroupNotify(wsMsg, s.groupMemberSnapshot(ctx, groupID))
 
 	return nil

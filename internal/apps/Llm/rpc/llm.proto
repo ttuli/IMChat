@@ -29,11 +29,14 @@ message SuggestionResp {
 
 message ForwardSummaryReq {
   repeated ForwardTurn turns = 1;
+  // 非空时起草群公告。会话和消息均由 API 鉴权后填入。
+  string notice_session_id = 2;
 }
 
 message ForwardTurn {
   string speaker = 1;
   string text = 2;
+  string media_msg_id = 3; // 仅服务内部查询识别结果，禁止传给模型
 }
 
 message SummaryChunk {

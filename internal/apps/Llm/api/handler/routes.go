@@ -20,6 +20,11 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 		Path:    "/ai/forward/summary",
 		Handler: llm.ForwardSummaryHandler(serverCtx),
 	}, rest.WithSSE())
+	server.AddRoute(rest.Route{
+		Method:  http.MethodPost,
+		Path:    "/ai/group/notice",
+		Handler: llm.GroupNoticeHandler(serverCtx),
+	}, rest.WithSSE())
 	server.AddRoutes(
 		[]rest.Route{
 			{

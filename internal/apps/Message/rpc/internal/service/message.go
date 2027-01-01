@@ -173,8 +173,7 @@ func (s *MessageService) PersistMessage(ctx context.Context, msg *svc.MessageSen
 	}
 	seq := s.svcCtx.SeqAllocator.Alloc(msg.SessionId, d.StreamSeq)
 
-	// 通知类消息（群操作 606 / 撤回 605）：占用 seq 但不是用户可读的"最后一条消息"，
-	// 不改写会话摘要，preview 保持上一条聊天消息
+	// 通知同样占用 seq，完整载荷写入 extra 供离线补拉。
 	isNotify := msg.MsgType == int64(transport.MessageType_GROUP_OP_NOTIFICATION) ||
 		msg.MsgType == int64(transport.MessageType_MSG_OP_RECALL)
 
@@ -396,6 +395,8 @@ func (s *MessageService) pushSessionSummary(msg *svc.MessageSend, seq uint64) {
 		SessionType: int(util.JudgeSessionType(msg.SessionKey)),
 		Seq:         seq,
 		LastContent: msg.Preview,
+		// 清空公告和变更入群设置保留同步序号，但不替换最后一条可见消息。
+		KeepPreview: msg.MsgType == int64(transport.MessageType_GROUP_OP_NOTIFICATION) && msg.Preview == "",
 		LastSender:  msg.Sender,
 		UpdateTime:  msg.Timestamp,
 	})

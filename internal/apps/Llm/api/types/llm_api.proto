@@ -38,3 +38,13 @@ message PolishRequest {
 message PolishResponse {
     repeated string parts = 1;
 }
+
+message GroupNoticeSource {
+    string msg_id = 1;
+    int64 seq = 2 [jstype = JS_STRING];
+}
+
+message GroupNoticeRequest {
+    string session_id = 1;
+    repeated GroupNoticeSource messages = 2;
+}

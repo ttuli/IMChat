@@ -13,6 +13,7 @@ import (
 	"github.com/zeromicro/go-zero/core/stores/redis"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var json = jsoniter.ConfigCompatibleWithStandardLibrary
@@ -38,7 +39,6 @@ func NewGroupDAO(dbSource string, redisSource redis.RedisConf) *GroupDAO {
 	if err := db.AutoMigrate(&model.Group{}, &model.GroupMember{}); err != nil {
 		panic(err)
 	}
-
 
 	client, err := redisx.NewClient(redisSource,
 		redisx.WithDefaultTTL(time.Duration(cacheExpireSeconds)*time.Second),
@@ -197,27 +197,36 @@ func (m *GroupDAO) findByIDsFromDB(ctx context.Context, ids []uint64) ([]*model.
 	return groups, nil
 }
 
-// UpdateGroup 更新群组信息（延迟双删策略）
-func (m *GroupDAO) UpdateGroup(ctx context.Context, data *model.Group) error {
-	// 1. 先删缓存
-	idKey := fmt.Sprintf("%d", data.ID)
+// UpdateGroup 在同一行锁内读取旧值并写入新值，避免用过期缓存判断本次改动。
+func (m *GroupDAO) UpdateGroup(ctx context.Context, id uint64, edit func(*model.Group)) (before, after model.Group, err error) {
+	err = m.Transaction(ctx, func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).First(&before).Error; err != nil {
+			return err
+		}
+		after = before
+		edit(&after)
+		if before == after {
+			return nil
+		}
+		// Select 保留公告清空时的零值，不覆盖成员数量等其他字段。
+		return tx.Select("Name", "Avatar", "Notice", "JoinType", "UpdateTime").Updates(&after).Error
+	})
+	if err != nil || before == after {
+		return
+	}
+
+	idKey := fmt.Sprintf("%d", id)
 	if _, err := m.DelCtx(ctx, idKey); err != nil {
 		logger.Errorf("删除群组缓存失败: %v", err)
 	}
 
-	// 2. 更新数据库
-	if err := m.DB.WithContext(ctx).Save(data).Error; err != nil {
-		return err
-	}
-
-	// 3. 延迟双删
 	go func() {
 		time.Sleep(500 * time.Millisecond)
 		if _, err := m.DelCtx(context.Background(), idKey); err != nil {
 			logger.Errorf("延迟删除群组缓存失败: %v", err)
 		}
 	}()
-	return nil
+	return
 }
 
 // DeleteGroup 删除群组

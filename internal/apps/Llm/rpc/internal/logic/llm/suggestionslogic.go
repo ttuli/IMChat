@@ -66,6 +66,21 @@ func (l *SuggestionsLogic) Suggestions(in *llm.SuggestionReq) (*llm.SuggestionRe
 	}, nil
 }
 
+// 仅解析已完成的识别结果，原图、音频和媒体地址不会进入模型输入。
+func recognizedText(e svc.MediaEntry) string {
+	if e.Status != media.Completed {
+		return ""
+	}
+	r := e.Result
+	if transcript := strings.TrimSpace(r.Transcript); transcript != "" {
+		return "[语音] " + transcript
+	}
+	if desc := strings.TrimSpace(r.Description + " " + r.OCR); desc != "" {
+		return "[图片] " + desc
+	}
+	return ""
+}
+
 // Bound the model input and keep the latest turns when OCR is long.
 func buildHistory(history []*llm.Message, entries map[string]svc.MediaEntry) []service.Message {
 	remaining := 8000
@@ -77,18 +92,7 @@ func buildHistory(history []*llm.Message, entries map[string]svc.MediaEntry) []s
 		}
 		content := strings.TrimSpace(m.Content)
 		if m.MediaMsgId != "" {
-			e := entries[m.MediaMsgId]
-			if e.Status != media.Completed {
-				continue
-			}
-			r := e.Result
-			if transcript := strings.TrimSpace(r.Transcript); transcript != "" {
-				content = "[语音] " + transcript
-			} else if desc := strings.TrimSpace(r.Description + " " + r.OCR); desc != "" {
-				content = "[图片] " + desc
-			} else {
-				continue
-			}
+			content = recognizedText(entries[m.MediaMsgId])
 		}
 		if content == "" {
 			continue

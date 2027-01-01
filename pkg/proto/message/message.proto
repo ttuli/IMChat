@@ -301,6 +301,8 @@ message GroupNotification {
   int64 op_time = 5;              // 操作时间
   string reason = 6;              // 操作原因
   grouppb.GroupInfo group_info = 7;       // 群组信息
+  // 新版更新事件始终携带，空对象表示只有入群设置变更。缺失时兼容旧通知。
+  GroupInfoChanges info_changes = 10;
 }
 
 // 统一通知消息：群操作、消息撤回等控制类事件的统一载体（WSMessage.Type = NOTIFICATION）。
@@ -334,4 +336,11 @@ message ForwardMessage {
   repeated string preview_lines = 3;
   int32 total_count = 4;
   repeated ForwardItem items = 5;
+}
+
+// 仅标记本次实际修改的资料，具体值取自同一条通知的 group_info 快照。
+message GroupInfoChanges {
+  bool name = 1;
+  bool avatar = 2;
+  bool notice = 3; // true 且公告为空时仅同步清空，不展示通知
 }

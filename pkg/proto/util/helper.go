@@ -219,14 +219,29 @@ func NewRecallNotifyMsg(operator uint64, msg *model.Message) (*svc.MessageSend, 
 // 通知与聊天消息同链路：发布到 DBSubject 后由 Message 服务分配 msg_id/seq
 // 落库，再按成员扇出投递；msg_id/session_id/msg_seq 由落库链路回填。
 func NewGroupOperationMsg(opType message.GroupOperationType, groupId uint64, targetIDs []uint64, operator uint64, groupInfo *model.Group) *svc.MessageSend {
+	return newGroupOperationMsg(opType, groupId, targetIDs, operator, groupInfo, nil)
+}
+
+// NewGroupInfoUpdateMsg 一次保存只发一条通知。空变更对象仍需投递，用于静默同步入群设置。
+func NewGroupInfoUpdateMsg(operator uint64, before, after *model.Group) *svc.MessageSend {
+	changes := &message.GroupInfoChanges{
+		Name:   before.Name != after.Name,
+		Avatar: before.Avatar != after.Avatar,
+		Notice: before.Notice != after.Notice,
+	}
+	return newGroupOperationMsg(message.GroupOperationType_GROUP_OP_UPDATE_INFO, after.ID, nil, operator, after, changes)
+}
+
+func newGroupOperationMsg(opType message.GroupOperationType, groupId uint64, targetIDs []uint64, operator uint64, groupInfo *model.Group, changes *message.GroupInfoChanges) *svc.MessageSend {
 	now := time.Now().UnixMilli()
 	sessionKey := GenerateGroupSessionId(groupId)
 	notify := &message.GroupNotification{
-		OpType:     opType,
-		GroupId:    groupId,
-		OperatorId: operator,
-		TargetIds:  targetIDs,
-		OpTime:     now,
+		OpType:      opType,
+		GroupId:     groupId,
+		OperatorId:  operator,
+		TargetIds:   targetIDs,
+		OpTime:      now,
+		InfoChanges: changes,
 	}
 
 	if groupInfo != nil {
@@ -262,7 +277,7 @@ func NewGroupOperationMsg(opType message.GroupOperationType, groupId uint64, tar
 		Target:     groupId,
 		MsgType:    int64(transport.MessageType_GROUP_OP_NOTIFICATION),
 		Timestamp:  now,
-		Preview:    GroupNotifyPreview(opType),
+		Preview:    groupNotificationPreview(notify),
 		Payload:    payload,
 	}
 }
@@ -350,6 +365,24 @@ func formatDuration(sec int32) string {
 		return fmt.Sprintf("%02d:%02d:%02d", h, m, s)
 	}
 	return fmt.Sprintf("%02d:%02d", m, s)
+}
+
+func groupNotificationPreview(n *message.GroupNotification) string {
+	changes := n.InfoChanges
+	if changes == nil {
+		return GroupNotifyPreview(n.OpType)
+	}
+	var parts []string
+	if changes.Name {
+		parts = append(parts, "群名已改为「"+n.GroupInfo.GetName()+"」")
+	}
+	if changes.Avatar {
+		parts = append(parts, "群头像已更换")
+	}
+	if changes.Notice && strings.TrimSpace(n.GroupInfo.GetNotice()) != "" {
+		parts = append(parts, "群公告已更新")
+	}
+	return strings.Join(parts, "，")
 }
 
 // GroupNotifyPreview 群操作通知的会话列表摘要文案（无主语）。
