@@ -24,6 +24,11 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 		[]rest.Route{
 			{
 				Method:  http.MethodPost,
+				Path:    "/polish",
+				Handler: llm.PolishHandler(serverCtx),
+			},
+			{
+				Method:  http.MethodPost,
 				Path:    "/suggest",
 				Handler: llm.SuggestHandler(serverCtx),
 			},

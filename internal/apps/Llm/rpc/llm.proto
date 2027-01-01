@@ -40,9 +40,18 @@ message SummaryChunk {
   string text = 1;
 }
 
+message PolishReq {
+  repeated string parts = 1;
+}
+
+message PolishResp {
+  repeated string parts = 1;
+}
+
 // ========== 服务定义 ==========
 
 service Llm {
   rpc Suggestions(SuggestionReq) returns (SuggestionResp);
+  rpc Polish(PolishReq) returns (PolishResp);
   rpc ForwardSummary(ForwardSummaryReq) returns (stream SummaryChunk);
 }

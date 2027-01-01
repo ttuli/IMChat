@@ -15,12 +15,15 @@ import (
 
 type (
 	ForwardSummaryReq = llm.ForwardSummaryReq
+	PolishReq         = llm.PolishReq
+	PolishResp        = llm.PolishResp
 	SuggestionReq     = llm.SuggestionReq
 	SuggestionResp    = llm.SuggestionResp
 	SummaryChunk      = llm.SummaryChunk
 
 	Llm interface {
 		Suggestions(ctx context.Context, in *SuggestionReq, opts ...grpc.CallOption) (*SuggestionResp, error)
+		Polish(ctx context.Context, in *PolishReq, opts ...grpc.CallOption) (*PolishResp, error)
 		ForwardSummary(ctx context.Context, in *ForwardSummaryReq, opts ...grpc.CallOption) (llm.Llm_ForwardSummaryClient, error)
 	}
 
@@ -38,6 +41,11 @@ func NewLlm(cli zrpc.Client) Llm {
 func (m *defaultLlm) Suggestions(ctx context.Context, in *SuggestionReq, opts ...grpc.CallOption) (*SuggestionResp, error) {
 	client := llm.NewLlmClient(m.cli.Conn())
 	return client.Suggestions(ctx, in, opts...)
+}
+
+func (m *defaultLlm) Polish(ctx context.Context, in *PolishReq, opts ...grpc.CallOption) (*PolishResp, error) {
+	client := llm.NewLlmClient(m.cli.Conn())
+	return client.Polish(ctx, in, opts...)
 }
 
 func (m *defaultLlm) ForwardSummary(ctx context.Context, in *ForwardSummaryReq, opts ...grpc.CallOption) (llm.Llm_ForwardSummaryClient, error) {

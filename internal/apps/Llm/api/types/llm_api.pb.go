@@ -286,6 +286,94 @@ func (x *ForwardSummaryRequest) GetSeq() int64 {
 	return 0
 }
 
+type PolishRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Parts         []string               `protobuf:"bytes,1,rep,name=parts,proto3" json:"parts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PolishRequest) Reset() {
+	*x = PolishRequest{}
+	mi := &file_internal_apps_Llm_api_types_llm_api_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PolishRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PolishRequest) ProtoMessage() {}
+
+func (x *PolishRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_apps_Llm_api_types_llm_api_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PolishRequest.ProtoReflect.Descriptor instead.
+func (*PolishRequest) Descriptor() ([]byte, []int) {
+	return file_internal_apps_Llm_api_types_llm_api_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PolishRequest) GetParts() []string {
+	if x != nil {
+		return x.Parts
+	}
+	return nil
+}
+
+type PolishResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Parts         []string               `protobuf:"bytes,1,rep,name=parts,proto3" json:"parts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PolishResponse) Reset() {
+	*x = PolishResponse{}
+	mi := &file_internal_apps_Llm_api_types_llm_api_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PolishResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PolishResponse) ProtoMessage() {}
+
+func (x *PolishResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_internal_apps_Llm_api_types_llm_api_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PolishResponse.ProtoReflect.Descriptor instead.
+func (*PolishResponse) Descriptor() ([]byte, []int) {
+	return file_internal_apps_Llm_api_types_llm_api_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *PolishResponse) GetParts() []string {
+	if x != nil {
+		return x.Parts
+	}
+	return nil
+}
+
 var File_internal_apps_Llm_api_types_llm_api_proto protoreflect.FileDescriptor
 
 var file_internal_apps_Llm_api_types_llm_api_proto_rawDesc = string([]byte{
@@ -314,12 +402,16 @@ var file_internal_apps_Llm_api_types_llm_api_proto_rawDesc = string([]byte{
 	0x09, 0x73, 0x65, 0x73, 0x73, 0x69, 0x6f, 0x6e, 0x49, 0x64, 0x12, 0x15, 0x0a, 0x06, 0x6d, 0x73,
 	0x67, 0x5f, 0x69, 0x64, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x05, 0x6d, 0x73, 0x67, 0x49,
 	0x64, 0x12, 0x14, 0x0a, 0x03, 0x73, 0x65, 0x71, 0x18, 0x03, 0x20, 0x01, 0x28, 0x03, 0x42, 0x02,
-	0x30, 0x01, 0x52, 0x03, 0x73, 0x65, 0x71, 0x2a, 0x34, 0x0a, 0x04, 0x52, 0x6f, 0x6c, 0x65, 0x12,
-	0x0b, 0x0a, 0x07, 0x52, 0x4f, 0x4c, 0x45, 0x5f, 0x4d, 0x45, 0x10, 0x00, 0x12, 0x0e, 0x0a, 0x0a,
-	0x52, 0x4f, 0x4c, 0x45, 0x5f, 0x4f, 0x54, 0x48, 0x45, 0x52, 0x10, 0x01, 0x12, 0x0f, 0x0a, 0x0b,
-	0x52, 0x4f, 0x4c, 0x45, 0x5f, 0x53, 0x59, 0x53, 0x54, 0x45, 0x4d, 0x10, 0x02, 0x42, 0x0a, 0x5a,
-	0x08, 0x2e, 0x2f, 0x3b, 0x74, 0x79, 0x70, 0x65, 0x73, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f,
-	0x33,
+	0x30, 0x01, 0x52, 0x03, 0x73, 0x65, 0x71, 0x22, 0x25, 0x0a, 0x0d, 0x50, 0x6f, 0x6c, 0x69, 0x73,
+	0x68, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x12, 0x14, 0x0a, 0x05, 0x70, 0x61, 0x72, 0x74,
+	0x73, 0x18, 0x01, 0x20, 0x03, 0x28, 0x09, 0x52, 0x05, 0x70, 0x61, 0x72, 0x74, 0x73, 0x22, 0x26,
+	0x0a, 0x0e, 0x50, 0x6f, 0x6c, 0x69, 0x73, 0x68, 0x52, 0x65, 0x73, 0x70, 0x6f, 0x6e, 0x73, 0x65,
+	0x12, 0x14, 0x0a, 0x05, 0x70, 0x61, 0x72, 0x74, 0x73, 0x18, 0x01, 0x20, 0x03, 0x28, 0x09, 0x52,
+	0x05, 0x70, 0x61, 0x72, 0x74, 0x73, 0x2a, 0x34, 0x0a, 0x04, 0x52, 0x6f, 0x6c, 0x65, 0x12, 0x0b,
+	0x0a, 0x07, 0x52, 0x4f, 0x4c, 0x45, 0x5f, 0x4d, 0x45, 0x10, 0x00, 0x12, 0x0e, 0x0a, 0x0a, 0x52,
+	0x4f, 0x4c, 0x45, 0x5f, 0x4f, 0x54, 0x48, 0x45, 0x52, 0x10, 0x01, 0x12, 0x0f, 0x0a, 0x0b, 0x52,
+	0x4f, 0x4c, 0x45, 0x5f, 0x53, 0x59, 0x53, 0x54, 0x45, 0x4d, 0x10, 0x02, 0x42, 0x0a, 0x5a, 0x08,
+	0x2e, 0x2f, 0x3b, 0x74, 0x79, 0x70, 0x65, 0x73, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x33,
 })
 
 var (
@@ -335,13 +427,15 @@ func file_internal_apps_Llm_api_types_llm_api_proto_rawDescGZIP() []byte {
 }
 
 var file_internal_apps_Llm_api_types_llm_api_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_internal_apps_Llm_api_types_llm_api_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_internal_apps_Llm_api_types_llm_api_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_internal_apps_Llm_api_types_llm_api_proto_goTypes = []any{
 	(Role)(0),                     // 0: types.llm.Role
 	(*ChatMessage)(nil),           // 1: types.llm.ChatMessage
 	(*SuggestRequest)(nil),        // 2: types.llm.SuggestRequest
 	(*SuggestResponse)(nil),       // 3: types.llm.SuggestResponse
 	(*ForwardSummaryRequest)(nil), // 4: types.llm.ForwardSummaryRequest
+	(*PolishRequest)(nil),         // 5: types.llm.PolishRequest
+	(*PolishResponse)(nil),        // 6: types.llm.PolishResponse
 }
 var file_internal_apps_Llm_api_types_llm_api_proto_depIdxs = []int32{
 	0, // 0: types.llm.ChatMessage.role:type_name -> types.llm.Role
@@ -364,7 +458,7 @@ func file_internal_apps_Llm_api_types_llm_api_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_internal_apps_Llm_api_types_llm_api_proto_rawDesc), len(file_internal_apps_Llm_api_types_llm_api_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   4,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

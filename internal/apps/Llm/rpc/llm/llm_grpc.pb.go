@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	Llm_Suggestions_FullMethodName    = "/llm.Llm/Suggestions"
+	Llm_Polish_FullMethodName         = "/llm.Llm/Polish"
 	Llm_ForwardSummary_FullMethodName = "/llm.Llm/ForwardSummary"
 )
 
@@ -28,6 +29,7 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type LlmClient interface {
 	Suggestions(ctx context.Context, in *SuggestionReq, opts ...grpc.CallOption) (*SuggestionResp, error)
+	Polish(ctx context.Context, in *PolishReq, opts ...grpc.CallOption) (*PolishResp, error)
 	ForwardSummary(ctx context.Context, in *ForwardSummaryReq, opts ...grpc.CallOption) (grpc.ServerStreamingClient[SummaryChunk], error)
 }
 
@@ -43,6 +45,16 @@ func (c *llmClient) Suggestions(ctx context.Context, in *SuggestionReq, opts ...
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SuggestionResp)
 	err := c.cc.Invoke(ctx, Llm_Suggestions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *llmClient) Polish(ctx context.Context, in *PolishReq, opts ...grpc.CallOption) (*PolishResp, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PolishResp)
+	err := c.cc.Invoke(ctx, Llm_Polish_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -73,6 +85,7 @@ type Llm_ForwardSummaryClient = grpc.ServerStreamingClient[SummaryChunk]
 // for forward compatibility.
 type LlmServer interface {
 	Suggestions(context.Context, *SuggestionReq) (*SuggestionResp, error)
+	Polish(context.Context, *PolishReq) (*PolishResp, error)
 	ForwardSummary(*ForwardSummaryReq, grpc.ServerStreamingServer[SummaryChunk]) error
 	mustEmbedUnimplementedLlmServer()
 }
@@ -86,6 +99,9 @@ type UnimplementedLlmServer struct{}
 
 func (UnimplementedLlmServer) Suggestions(context.Context, *SuggestionReq) (*SuggestionResp, error) {
 	return nil, status.Error(codes.Unimplemented, "method Suggestions not implemented")
+}
+func (UnimplementedLlmServer) Polish(context.Context, *PolishReq) (*PolishResp, error) {
+	return nil, status.Error(codes.Unimplemented, "method Polish not implemented")
 }
 func (UnimplementedLlmServer) ForwardSummary(*ForwardSummaryReq, grpc.ServerStreamingServer[SummaryChunk]) error {
 	return status.Error(codes.Unimplemented, "method ForwardSummary not implemented")
@@ -129,6 +145,24 @@ func _Llm_Suggestions_Handler(srv interface{}, ctx context.Context, dec func(int
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Llm_Polish_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PolishReq)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LlmServer).Polish(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Llm_Polish_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LlmServer).Polish(ctx, req.(*PolishReq))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Llm_ForwardSummary_Handler(srv interface{}, stream grpc.ServerStream) error {
 	m := new(ForwardSummaryReq)
 	if err := stream.RecvMsg(m); err != nil {
@@ -150,6 +184,10 @@ var Llm_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Suggestions",
 			Handler:    _Llm_Suggestions_Handler,
+		},
+		{
+			MethodName: "Polish",
+			Handler:    _Llm_Polish_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

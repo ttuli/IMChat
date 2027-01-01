@@ -30,3 +30,11 @@ message ForwardSummaryRequest {
     string msg_id = 2;
     int64 seq = 3 [jstype = JS_STRING];
 }
+
+message PolishRequest {
+    repeated string parts = 1;
+}
+
+message PolishResponse {
+    repeated string parts = 1;
+}

@@ -28,6 +28,11 @@ func (s *LlmServer) Suggestions(ctx context.Context, in *llm.SuggestionReq) (*ll
 	return l.Suggestions(in)
 }
 
+func (s *LlmServer) Polish(ctx context.Context, in *llm.PolishReq) (*llm.PolishResp, error) {
+	l := llmlogic.NewPolishLogic(ctx, s.svcCtx)
+	return l.Polish(in)
+}
+
 func (s *LlmServer) ForwardSummary(in *llm.ForwardSummaryReq, stream llm.Llm_ForwardSummaryServer) error {
 	l := llmlogic.NewForwardSummaryLogic(stream.Context(), s.svcCtx)
 	return l.ForwardSummary(in, stream)
