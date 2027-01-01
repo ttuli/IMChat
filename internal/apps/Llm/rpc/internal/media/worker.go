@@ -24,14 +24,16 @@ import (
 )
 
 type Worker struct {
-	db      *store
-	mongo   *mongo.Client
-	nc      *natsutil.Client
-	cloud   *cloud
-	allowed map[string]bool
-	buckets map[string]bucket
-	cancel  context.CancelFunc
-	wg      sync.WaitGroup
+	db        *store
+	mongo     *mongo.Client
+	nc        *natsutil.Client
+	cloud     *cloud
+	allowed   map[string]bool
+	buckets   map[string]bucket
+	backfills chan backfillJob
+	queued    sync.Map // backfillJob -> struct{}, including jobs currently probing OSS
+	cancel    context.CancelFunc
+	wg        sync.WaitGroup
 }
 
 func setup(c config.Media) (*Worker, error) {
@@ -122,6 +124,9 @@ func Start(c config.Media) (*Worker, error) {
 	}
 	run, stop := context.WithCancel(context.Background())
 	w.cancel = stop
+	w.backfills = make(chan backfillJob, 128)
+	w.wg.Add(1)
+	go w.backfillLoop(run, js)
 	for i := 0; i < max(c.Workers, 1); i++ {
 		w.wg.Add(1)
 		go w.loop(run, sub)

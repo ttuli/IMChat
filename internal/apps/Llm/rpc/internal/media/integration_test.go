@@ -51,6 +51,7 @@ func TestMediaPipeline(t *testing.T) {
 	var calls atomic.Int32
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodHead {
+			w.Header().Set("Last-Modified", time.Now().UTC().Format(http.TimeFormat))
 			w.Header().Set("Content-Length", "123")
 			w.Header().Set("ETag", `"test"`)
 			return
@@ -297,5 +298,44 @@ func TestMediaPipeline(t *testing.T) {
 	}
 	if row := claim(newer); row.Result.Description != "" || row.Attempts != 1 {
 		t.Fatal("expired result not cleared")
+	}
+
+	// No upload notification exists for this historical image. Resolving the
+	// same object from multiple messages must enqueue it once, without waiting.
+	w.allowed["s"] = true
+	w.backfills = make(chan backfillJob, 8)
+	history := strings.Replace(object, "01234567", "fedcba98", 1)
+	recalled := strings.Replace(object, "01234567", "aaaaaaaa", 1)
+	_, err = s.messages.InsertOne(ctx, model.MessageBucket{SessionID: "s", Messages: []*model.Message{
+		{SessionID: "s", MsgID: "h1", MsgType: int16(transport.MessageType_CHAT_IMAGE), MediaURL: history},
+		{SessionID: "s", MsgID: "h2", MsgType: int16(transport.MessageType_CHAT_IMAGE), MediaURL: history},
+		{SessionID: "s", MsgID: "gone", MsgType: int16(transport.MessageType_CHAT_IMAGE), MediaURL: recalled, Status: int8(message.MessageStatus_MESSAGE_STATUS_RECALLED)},
+		{SessionID: "s", MsgID: "bad", MsgType: int16(transport.MessageType_CHAT_IMAGE), MediaURL: history + "?token=abc"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{"h1", "h2", "gone", "bad", "b"}
+	for i := 0; i < 2; i++ {
+		rows, err := w.Batch(ctx, "s", ids)
+		if err != nil || len(rows) != 4 || rows["bad"].Status != Skipped || rows["b"].Status != Processing ||
+			rows["h1"].Status != Unknown || rows["h2"].Status != Unknown || len(w.backfills) != 1 {
+			t.Fatal("unexpected historical lookup", rows, err, len(w.backfills))
+		}
+	}
+	run, stop := context.WithCancel(ctx)
+	w.wg.Add(1)
+	go w.backfillLoop(run, js)
+	defer func() { stop(); w.wg.Wait() }()
+	receive()
+	rows, err := w.Batch(ctx, "s", ids)
+	if err != nil || rows["h1"].Result.OCR != "abc" || rows["h2"].Status != Completed || calls.Load() != 3 {
+		t.Fatal("next lookup did not use backfilled result", rows, err)
+	}
+	stop()
+	w.wg.Wait()
+	setAsset(bson.M{"expires_at": time.Now().Add(-time.Minute)})
+	if rows := get(); rows["b"].Status != Unknown || len(w.backfills) != 1 {
+		t.Fatal("expired image not requeued", rows)
 	}
 }

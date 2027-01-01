@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"IM2/internal/model"
 	"IM2/pkg/media"
@@ -128,7 +129,11 @@ func (w *Worker) Batch(ctx context.Context, session string, ids []string) (map[s
 		return nil, err
 	}
 	out := make(map[string]Entry, len(messages))
-	byObject := map[string][]string{}
+	type batchObject struct {
+		job backfillJob
+		ids []string
+	}
+	byObject := map[string]*batchObject{}
 	var keys []string
 	for id, m := range messages {
 		kind := kindOf(m.MsgType)
@@ -142,22 +147,31 @@ func (w *Worker) Batch(ctx context.Context, session string, ids []string) (map[s
 			continue
 		}
 		ref := assetID(kind, b.BucketName, key, w.model(kind))
-		if len(byObject[ref]) == 0 {
+		if byObject[ref] == nil {
 			keys = append(keys, ref)
+			byObject[ref] = &batchObject{job: backfillJob{kind: kind, key: key}}
 		}
-		byObject[ref] = append(byObject[ref], id)
+		byObject[ref].ids = append(byObject[ref].ids, id)
 		out[id] = Entry{Kind: kind, Status: Unknown}
 	}
 	rows, err := w.db.Lookup(ctx, keys)
 	if err != nil {
 		return nil, err
 	}
-	for ref, row := range rows {
-		for _, id := range byObject[ref] {
-			entry := Entry{Kind: row.Kind, Status: row.Status}
-			if row.Status == Completed {
-				entry.Result = row.Result
-			}
+	now := time.Now()
+	for ref, obj := range byObject {
+		row, found := rows[ref]
+		if !found || row.canRequeue(now) {
+			w.enqueueBackfill(obj.job)
+		}
+		if !found {
+			continue
+		}
+		entry := Entry{Kind: row.Kind, Status: row.Status}
+		if row.Status == Completed {
+			entry.Result = row.Result
+		}
+		for _, id := range obj.ids {
 			out[id] = entry
 		}
 	}
